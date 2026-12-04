@@ -25,6 +25,9 @@ def mock_sheets(monkeypatch):
 @pytest_asyncio.fixture
 async def mock_db():
     client = AsyncMongoMockClient()
+    inner = getattr(client, "_AsyncMongoMockClient__client", None)
+    if inner:
+        inner._server_version = "6.0.0"
     db = client["weighbridge_test"]
     set_db(db)
     yield db

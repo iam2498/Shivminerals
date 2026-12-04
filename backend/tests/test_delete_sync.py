@@ -32,6 +32,7 @@ async def test_delete_sync(client, mock_db):
     exp_res = await client.post("/api/expenses", json={
         "date": "2026-10-28T13:00",
         "category": "diesel",
+        "name": "Site Fuel",
         "amount": 1500
     })
     exp_id = exp_res.json()["_id"]

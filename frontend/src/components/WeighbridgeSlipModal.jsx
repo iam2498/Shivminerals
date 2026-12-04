@@ -54,7 +54,19 @@ export default function WeighbridgeSlipModal({ load, onClose }) {
               <span className="sm-label">{t('pass')}:</span>
               <span className="sm-val">{load.royaltyPassNo || '-'}</span>
             </div>
-            {load.district && (
+            {load.notes && (
+              <div className="slip-meta-item" style={{ gridColumn: '1 / -1' }}>
+                <span className="sm-label">{t('notes')}:</span>
+                <span className="sm-val">{load.notes}</span>
+              </div>
+            )}
+            {load.paidTogether && (
+              <div className="slip-meta-item" style={{ gridColumn: '1 / -1', color: '#1d4ed8' }}>
+                <span className="sm-label">{lang === 'gu' ? 'ચુકવણી:' : 'Payment:'}</span>
+                <span className="sm-val"><b>{lang === 'gu' ? 'બે કે વધુ ગાડીઓ સાથે સંયુક્ત ચૂકતે' : 'Paid together with 2+ trucks'}</b></span>
+              </div>
+            )}
+            {load.district && !load.notes && (
               <div className="slip-meta-item" style={{ gridColumn: '1 / -1' }}>
                 <span className="sm-label">{t('dist')}:</span>
                 <span className="sm-val">{load.district}</span>
@@ -85,10 +97,12 @@ export default function WeighbridgeSlipModal({ load, onClose }) {
                   <td className="num font-mono">{n(load.royaltyTon)} Ton</td>
                 </tr>
               )}
-              <tr>
-                <td>{t('rate')}</td>
-                <td className="num font-mono">{cur(load.rate)}</td>
-              </tr>
+              {Number(load.rate || 0) > 0 && (
+                <tr>
+                  <td>{t('rate')}</td>
+                  <td className="num font-mono">{cur(load.rate)}</td>
+                </tr>
+              )}
               <tr className="slip-total-row">
                 <td><b>{t('total')} {t('amt')}</b></td>
                 <td className="num font-mono" style={{ fontSize: '19px', color: 'var(--success)' }}>
@@ -97,9 +111,32 @@ export default function WeighbridgeSlipModal({ load, onClose }) {
               </tr>
               {Number(load.cash || 0) > 0 && (
                 <tr style={{ background: 'var(--success-light)' }}>
-                  <td style={{ color: 'var(--success-text)' }}>{t('cashnow')}</td>
+                  <td style={{ color: 'var(--success-text)' }}>{lang === 'gu' ? 'રોકડ મળેલ (Cash)' : 'Cash Received'}</td>
                   <td className="num font-mono" style={{ color: 'var(--success)' }}>
                     <b>{cur(load.cash)}</b>
+                  </td>
+                </tr>
+              )}
+              {Number(load.online || load.upi || 0) > 0 && (
+                <tr style={{ background: 'rgba(56, 189, 248, 0.12)' }}>
+                  <td style={{ color: 'var(--primary)' }}>
+                    {lang === 'gu' ? 'ઓનલાઇન / UPI' : 'UPI / Online'}
+                    {load.upiAccount && (
+                      <small style={{ display: 'block', fontSize: '11px', color: 'var(--text-muted)' }}>
+                        ({load.upiAccount})
+                      </small>
+                    )}
+                  </td>
+                  <td className="num font-mono" style={{ color: 'var(--primary)' }}>
+                    <b>{cur(load.online || load.upi)}</b>
+                  </td>
+                </tr>
+              )}
+              {Math.max(0, Number(load.amount || 0) - (Number(load.cash || 0) + Number(load.online || load.upi || 0))) > 0 && (
+                <tr style={{ background: '#fef2f2' }}>
+                  <td style={{ color: '#dc2626' }}><b>{lang === 'gu' ? 'બાકી રકમ (Due)' : 'Remaining Due'}</b></td>
+                  <td className="num font-mono" style={{ color: '#dc2626', fontWeight: '700' }}>
+                    <b>{cur(Math.max(0, Number(load.amount || 0) - (Number(load.cash || 0) + Number(load.online || load.upi || 0))))}</b>
                   </td>
                 </tr>
               )}
@@ -128,11 +165,9 @@ export default function WeighbridgeSlipModal({ load, onClose }) {
         {/* Modal Action Buttons (Screen Only) */}
         <div className="slip-actions noprint">
           <button type="button" className="btn-primary" onClick={() => window.print()}>
-            <span>🖨️</span>
             <span>{t('print')}</span>
           </button>
           <button type="button" className="btn-wa" onClick={handleWhatsApp}>
-            <span>💬</span>
             <span>{t('shareWa')}</span>
           </button>
           <button type="button" className="btn-secondary" onClick={onClose}>

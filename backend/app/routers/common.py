@@ -16,6 +16,15 @@ VALID_KINDS = {
 }
 
 
+@router.get("/api/health")
+async def health_check():
+    db = get_db()
+    return {
+        "status": "ok",
+        "database": db.name,
+    }
+
+
 @router.delete("/api/{kind}/{id}")
 async def delete_item(
     kind: str = Path(..., pattern="^(loads|payments|empentries|expenses)$"),

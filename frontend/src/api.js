@@ -1,4 +1,14 @@
-const API_BASE = (import.meta.env.VITE_API_BASE || '').replace(/\/$/, '');
+export const API_BASE = (import.meta.env.VITE_API_BASE || '').replace(/\/$/, '');
+
+export const ENDPOINTS = {
+  expenses: 'expenses',
+  expenseCategories: 'expenses/categories',
+  expensesPdf: 'expenses/pdf',
+  employeeReport: 'expenses/employee-report',
+  employeeReportPdf: 'expenses/employee-report/pdf',
+  employees: 'employees',
+  settingsBusiness: 'settings/business',
+};
 
 export async function api(path, opts = {}) {
   const cleanPath = path.startsWith('/') ? path : `/api/${path}`;
@@ -37,8 +47,30 @@ export async function post(path, body) {
   });
 }
 
+export async function put(path, body) {
+  return api(path, {
+    method: 'PUT',
+    body: JSON.stringify(body),
+  });
+}
+
 export async function del(kind, id) {
   return api(`${kind}/${id}`, {
     method: 'DELETE',
   });
+}
+
+export async function getPdfBlob(path) {
+  const cleanPath = path.startsWith('/') ? path : `/api/${path}`;
+  const url = `${API_BASE}${cleanPath}`;
+  const res = await fetch(url);
+  if (!res.ok) {
+    let msg = `Server returned HTTP ${res.status}`;
+    try {
+      const errJson = await res.json();
+      msg = errJson.error || errJson.detail || msg;
+    } catch {}
+    throw new Error(msg);
+  }
+  return res.blob();
 }

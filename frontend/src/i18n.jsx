@@ -31,7 +31,7 @@ export const T = {
     vehPlaceholder: 'e.g. GJ02AB1234',
     party: 'Party Name',
     sand: 'Sand / Material Type',
-    pass: 'Royalty Pass No.',
+    pass: 'Royalty No',
     empty: 'Empty / Tare Wt (kg)',
     full: 'Loaded / Gross Wt (kg)',
     net: 'Net Weight (Ton)',
@@ -87,14 +87,50 @@ export const T = {
     spent: 'Total Expenses',
     rep: 'Reports Hub',
     ledger: 'Party Ledger',
+    site: 'Site (Delivery Location)',
+    siteName: 'Site Name',
+    selectSite: 'Select Site',
+    optionalSite: 'Select Site (Optional)',
+    addSite: 'Add New Site',
+    editSite: 'Edit Site',
+    manageSites: 'Manage Sites',
+    siteLedger: 'Site Ledger & Monthly Billing',
+    pendingBilling: 'Pending Billing (Bill Later)',
+    pendingBillingBadge: 'Pending Billing',
+    settledBadge: 'Settled',
+    confirmedBilling: 'Confirmed Billing',
+    pendingLoadsCount: 'Pending Billing Loads',
+    siteOutstanding: 'Remaining Outstanding',
+    monthlySettlement: 'Monthly Settlement',
+    receiveSitePayment: 'Receive Site Payment',
+    ratePerTon: 'Agreed Rate Per Ton (₹)',
+    lumpSumAmount: 'Final Agreed Billing Amount (₹)',
+    settleLoads: 'Confirm & Settle Loads',
+    unsettledLoadsTitle: 'Unsettled Truck Loads for Site',
     vehr: 'Vehicle Report',
     dayr: 'Daily Daybook (Rozmel)',
-    deb: 'Debit (Dr)',
-    cre: 'Credit (Cr)',
+    deb: 'Debit',
+    cre: 'Credit',
     bal: 'Balance',
     det: 'Details',
     cashnow: 'Cash Received on Spot (₹)',
+    totalAmount: 'Total Amount (₹)',
+    remainingAmt: 'Remaining Amount (₹)',
+    cashAmount: 'Cash Received (₹)',
+    upiAmount: 'UPI / Online (₹)',
+    upiAccount: 'UPI Account / Bank Note',
+    upiAccountPlaceholder: 'e.g. Shiv minerals account, GPay',
+    splitPayment: 'Split Payment (Cash + UPI)',
+    fullPayment: 'Full Payment',
+    fullCredit: 'Full Credit / Due',
+    partyTrucks: 'Party Trucks / Vehicles',
+    trucksPlaceholder: 'Enter truck number (e.g. GJ02AT5599) and press Enter',
+    addTruck: '+ Add',
+    truckCount: 'Trucks',
+    autoMatchedParty: 'Auto-matched Party from Truck',
+    optionalParty: 'None / Walk-in / Cash (Optional)',
     cashT: 'Total Cash In',
+    upiT: 'Total UPI / Online',
     expT: 'Total Expenses',
     netC: 'Net Cash in Hand',
     grand: 'Grand Total Billing',
@@ -110,6 +146,17 @@ export const T = {
     searchVeh: 'Search vehicle number...',
     allParties: 'All Registered Parties',
     receivables: 'Total Receivables',
+    expandAll: 'Expand All',
+    collapseAll: 'Collapse All',
+    registeredTrucks: 'Registered Trucks',
+    noTrucksAssigned: 'No trucks assigned to this party yet',
+    addTrucksPrompt: 'Add trucks for automatic party detection during truck entry',
+    manageTrucks: 'Manage Trucks',
+    filterAll: 'All',
+    filterPending: 'With Pending',
+    filterWithTrucks: 'With Trucks',
+    filterNoTrucks: 'No Trucks',
+    clickToExpand: 'Click party name to view trucks',
     darkMode: 'Dark Mode',
     lightMode: 'Light Mode',
     langName: 'ગુજરાતી',
@@ -155,6 +202,22 @@ export const T = {
     categoryAdded: 'Category added successfully',
     categoryDeleted: 'Category deleted successfully',
     catBreakdown: 'Category-wise Breakdown',
+    downloadPdf: 'Download PDF',
+    empExpenseReport: 'EMPLOYEE EXPENSE REPORT',
+    generatingPdf: 'Generating PDF...',
+    pdfDownloaded: 'PDF downloaded successfully! ✔',
+    noTransactions: 'No transactions found for the selected period',
+    totalExpensesLabel: 'TOTAL EXPENSES',
+    settings: 'Settings',
+    businessSettings: 'Business Details',
+    editBusinessSettings: 'Edit Business Settings',
+    saveSettings: 'Save Settings',
+    settingsSaved: 'Business settings updated successfully!',
+    sr: 'Sr.',
+    debit: 'Debit (₹)',
+    period: 'Period',
+    deleting: 'Deleting...',
+    cannotDeleteCatInUse: 'This category is currently in use by expenses. Reassign or delete those records first.',
   },
   gu: {
     appTitle: 'શિવ મિનરલ્સ',
@@ -177,7 +240,7 @@ export const T = {
     vehPlaceholder: 'દા.ત. GJ02AB1234',
     party: 'પાર્ટીનું નામ',
     sand: 'રેતી / માલનો પ્રકાર',
-    pass: 'રોયલ્ટી પાસ નં.',
+    pass: 'રોયલ્ટી નં.',
     empty: 'ખાલી વજન (ટાર - કિગ્રા)',
     full: 'ભરેલું વજન (ગ્રોસ - કિગ્રા)',
     net: 'ચોખ્ખું વજન (ટન)',
@@ -233,14 +296,50 @@ export const T = {
     spent: 'કુલ ખર્ચ',
     rep: 'રિપોર્ટ્સ મેનુ',
     ledger: 'પાર્ટી ખાતાવહી',
+    site: 'સાઇટ (ડિલિવરી સ્થળ)',
+    siteName: 'સાઇટનું નામ',
+    selectSite: 'સાઇટ પસંદ કરો',
+    optionalSite: 'સાઇટ પસંદ કરો (વૈકલ્પિક)',
+    addSite: 'નવી સાઇટ ઉમેરો',
+    editSite: 'સાઇટ સુધારો',
+    manageSites: 'સાઇટ સંચાલન',
+    siteLedger: 'સાઇટ ખાતાવહી અને માસિક બિલિંગ',
+    pendingBilling: 'બિલિંગ બાકી (હિસાબ પછીથી)',
+    pendingBillingBadge: 'હિસાબ બાકી',
+    settledBadge: 'ચૂકતે / હિસાબ થયેલ',
+    confirmedBilling: 'કન્ફર્મ થયેલ બિલિંગ',
+    pendingLoadsCount: 'હિસાબ બાકી ટ્રકો',
+    siteOutstanding: 'સાઇટ પાસે બાકી રકમ',
+    monthlySettlement: 'માસિક હિસાબ / સેટલમેન્ટ',
+    receiveSitePayment: 'સાઇટ પેમેન્ટ જમા કરો',
+    ratePerTon: 'નક્કી કરેલ ભાવ પ્રતિ ટન (₹)',
+    lumpSumAmount: 'કુલ નક્કી કરેલ બિલિંગ રકમ (₹)',
+    settleLoads: 'ટ્રકોનો હિસાબ કન્ફર્મ કરો',
+    unsettledLoadsTitle: 'સાઇટ પર ડિલિવરી થયેલ બાકી ટ્રકો',
     vehr: 'વાહન મુજબ રિપોર્ટ',
     dayr: 'રોજમેળ (Daily Report)',
-    deb: 'ઉધાર (Dr)',
-    cre: 'જમા (Cr)',
+    deb: 'ઉધાર',
+    cre: 'જમા',
     bal: 'બાકી હિસાબ',
     det: 'વ્યવહારની વિગત',
     cashnow: 'હમણાં મળેલી રોકડ (₹)',
+    totalAmount: 'કુલ રકમ (₹)',
+    remainingAmt: 'બાકી રકમ (₹)',
+    cashAmount: 'રોકડ મળેલ રકમ (₹)',
+    upiAmount: 'UPI / ઓનલાઇન રકમ (₹)',
+    upiAccount: 'UPI એકાઉન્ટ / બેંક નોંધ',
+    upiAccountPlaceholder: 'દા.ત. શિવ મિનરલ્સ ખાતું, GPay',
+    splitPayment: 'ભાગીદારી ચુકવણી (રોકડ + UPI)',
+    fullPayment: 'સંપૂર્ણ ચૂકતે',
+    fullCredit: 'સંપૂર્ણ બાકી (ઉધાર)',
+    partyTrucks: 'પાર્ટીના વાહનો / ટ્રક',
+    trucksPlaceholder: 'વાહન નંબર દાખલ કરો (દા.ત. GJ02AT5599) અને Enter દબાવો',
+    addTruck: '+ ઉમેરો',
+    truckCount: 'વાહનો',
+    autoMatchedParty: 'વાહન નંબર પરથી આપમેળે પસંદ કરેલ પાર્ટી',
+    optionalParty: 'પાર્ટી વગર / રોકડ ગ્રાહક (વૈકલ્પિક)',
     cashT: 'કુલ રોકડ આવક',
+    upiT: 'કુલ UPI / ઓનલાઇન',
     expT: 'કુલ ખર્ચ',
     netC: 'હાથ પર ચોખ્ખી રોકડ',
     grand: 'કુલ વ્યવસાય રકમ',
@@ -256,6 +355,17 @@ export const T = {
     searchVeh: 'ગાડી નંબર શોધો...',
     allParties: 'બધી પાર્ટીઓ',
     receivables: 'કુલ ઉઘરાણી (બાકી)',
+    expandAll: 'બધું ખોલો',
+    collapseAll: 'બધું બંધ કરો',
+    registeredTrucks: 'નોંધાયેલ વાહનો / ટ્રકો',
+    noTrucksAssigned: 'આ પાર્ટી સાથે હજુ કોઈ વાહન જોડાયેલ નથી',
+    addTrucksPrompt: 'કાંટા પર ગાડી આવતાં આપમેળે પાર્ટી પસંદગી માટે વાહનો ઉમેરો',
+    manageTrucks: 'વાહનો મેનેજ કરો',
+    filterAll: 'બધી',
+    filterPending: 'બાકી ઉઘરાણી વાળી',
+    filterWithTrucks: 'વાહનો ધરાવતી',
+    filterNoTrucks: 'વાહનો વગરની',
+    clickToExpand: 'વાહનો જોવા માટે પાર્ટી નામ પર ક્લિક કરો',
     darkMode: 'ડાર્ક મોડ',
     lightMode: 'લાઈટ મોડ',
     langName: 'English',
@@ -301,6 +411,22 @@ export const T = {
     categoryAdded: 'કેટેગરી સફળતાપૂર્વક ઉમેરાઈ',
     categoryDeleted: 'કેટેગરી કાઢી નાખવામાં આવી',
     catBreakdown: 'કેટેગરી મુજબ ખર્ચ',
+    downloadPdf: 'PDF ડાઉનલોડ કરો',
+    empExpenseReport: 'EMPLOYEE EXPENSE REPORT',
+    generatingPdf: 'PDF બની રહી છે...',
+    pdfDownloaded: 'PDF સફળતાપૂર્વક ડાઉનલોડ થઈ! ✔',
+    noTransactions: 'પસંદ કરેલ સમયગાળા માટે કોઈ વ્યવહાર મળ્યો નથી',
+    totalExpensesLabel: 'કુલ ખર્ચ (TOTAL EXPENSES)',
+    settings: 'સેટિંગ્સ',
+    businessSettings: 'પેઢી / બિઝનેસ વિગત',
+    editBusinessSettings: 'બિઝનેસ સેટિંગ્સ બદલો',
+    saveSettings: 'સેટિંગ્સ સાચવો',
+    settingsSaved: 'બિઝનેસ સેટિંગ્સ સફળતાપૂર્વક સાચવાયા! ✔',
+    sr: 'ક્રમ',
+    debit: 'ઉધાર રકમ (₹)',
+    period: 'સમયગાળો',
+    deleting: 'કાઢી રહ્યા છીએ...',
+    cannotDeleteCatInUse: 'આ કેટેગરી હાલમાં વપરાશમાં છે, તેથી કાઢી શકાય નહીં.',
   },
 };
 
@@ -308,6 +434,7 @@ export const categoryDisplay = (cat, lang = 'en') => {
   if (!cat) return '-';
   if (lang !== 'gu') return cat;
   const map = {
+    'Uncategorized': 'અવર્ગીકૃત',
     'Mobile Recharge': 'મોબાઈલ રિચાર્જ',
     'Personal Bike Petrol': 'બાઇક પેટ્રોલ',
     'Food and Meals': 'જમવાનું / ભોજન',
@@ -339,10 +466,42 @@ const I18nContext = createContext();
 export function I18nProvider({ children }) {
   const [lang, setLangState] = useState(() => localStorage.getItem('lang') || 'en');
   const [theme, setThemeState] = useState(() => localStorage.getItem('theme') || 'light');
+  const [biz, setBiz] = useState(B);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
   }, [theme]);
+
+  // Load business settings dynamically from DB
+  const loadBizSettings = async () => {
+    try {
+      const res = await fetch('/api/settings/business');
+      if (res.ok) {
+        const data = await res.json();
+        if (data && data.name) {
+          const merged = {
+            name: data.name || B.name,
+            nameGu: data.nameGu || B.nameGu,
+            tagline: data.tagline || B.tagline,
+            taglineGu: data.taglineGu || B.taglineGu,
+            addr: data.address || B.addr,
+            tel: data.phone || B.tel,
+            gstin: data.gstin || '',
+            currencySymbol: data.currencySymbol || '₹',
+            footerNote: data.footerNote || '',
+          };
+          setBiz(merged);
+          Object.assign(B, merged);
+        }
+      }
+    } catch (e) {
+      // Fallback to static defaults silently
+    }
+  };
+
+  useEffect(() => {
+    loadBizSettings();
+  }, []);
 
   const toggleLang = () => {
     const next = lang === 'en' ? 'gu' : 'en';
@@ -359,7 +518,17 @@ export function I18nProvider({ children }) {
   const translate = (key) => t(key, lang);
 
   return (
-    <I18nContext.Provider value={{ lang, setLang: toggleLang, theme, toggleTheme, t: translate }}>
+    <I18nContext.Provider
+      value={{
+        lang,
+        setLang: toggleLang,
+        theme,
+        toggleTheme,
+        t: translate,
+        biz,
+        refreshBiz: loadBizSettings,
+      }}
+    >
       {children}
     </I18nContext.Provider>
   );

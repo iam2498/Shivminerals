@@ -29,6 +29,7 @@ export default function App() {
               <Route path="/load" element={<TruckLoad />} />
               <Route path="/pay" element={<PaymentIn />} />
               <Route path="/parties" element={<Parties />} />
+              <Route path="/parties/:id" element={<Parties />} />
               <Route path="/rep" element={<ReportsHub />} />
               <Route path="/stmt" element={<PartyStatement />} />
               <Route path="/stmt/:id" element={<PartyStatement />} />

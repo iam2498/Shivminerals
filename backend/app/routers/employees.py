@@ -9,7 +9,8 @@ from ..utils import (
     parse_ist_datetime,
     format_ist_text,
     serialize_doc,
-    serialize_docs
+    serialize_docs,
+    is_salary_advance_cat,
 )
 
 router = APIRouter(tags=["employees"])
@@ -32,9 +33,24 @@ async def get_employees():
         ]
         agg = await db.empentries.aggregate(pipeline).to_list(length=None)
 
+        # Aggregate salary advances from expenses collection so advances added from both modules are treated identically
+        adv_expenses = await db.expenses.find().to_list(length=None)
+        exp_adv_by_emp: dict[str, float] = {}
+        for x in adv_expenses:
+            cat = x.get("category")
+            if is_salary_advance_cat(cat):
+                amt = float(x.get("amount") or 0.0)
+                emp_id_str = str(x.get("employeeId") or x.get("employee") or "")
+                emp_name_lower = (x.get("name") or "").strip().lower()
+                if emp_id_str:
+                    exp_adv_by_emp[emp_id_str] = exp_adv_by_emp.get(emp_id_str, 0.0) + amt
+                if emp_name_lower:
+                    exp_adv_by_emp[emp_name_lower] = exp_adv_by_emp.get(emp_name_lower, 0.0) + amt
+
         res = []
         for e in es:
             eid = str(e["_id"])
+            ename_lower = (e.get("name") or "").strip().lower()
             e_dict = serialize_doc(e)
 
             def get_sum(kind: str) -> float:
@@ -45,7 +61,8 @@ async def get_employees():
 
             earned = get_sum("earned")
             paid = get_sum("paid")
-            advance = get_sum("advance")
+            extra_adv = exp_adv_by_emp.get(eid, 0.0) or exp_adv_by_emp.get(ename_lower, 0.0)
+            advance = get_sum("advance") + extra_adv
 
             e_dict["earned"] = earned
             e_dict["paid"] = paid

@@ -81,7 +81,10 @@ weighbridge/
    ```
 4. Configure environment variables in `backend/.env` (copy from `backend/.env.example`):
    ```env
-   MONGODB_URI=mongodb://localhost:27017/weighbridge
+   # Switch database anytime by changing the database name in the URI path:
+   # Testing database:    mongodb://localhost:27017/weightbridge
+   # Production database: mongodb://localhost:27017/ShivMineral
+   MONGODB_URI=mongodb://localhost:27017/weightbridge
    SHEET_WEBHOOK_URL=https://script.google.com/macros/s/.../exec
    TZ=Asia/Kolkata
    PORT=8000
@@ -152,8 +155,8 @@ FastAPI in `backend/app/main.py` is configured to automatically serve `frontend/
 2. Deploy `backend` to **Render** or **Railway**:
    - Build Command: `pip install -r backend/requirements.txt`
    - Start Command: `cd backend && uvicorn app.main:app --host 0.0.0.0 --port $PORT`
-   - Set Environment variables:
-     - `MONGODB_URI`: Your MongoDB Atlas connection string.
+   - Set Environment variables on Render:
+     - `MONGODB_URI`: Your MongoDB Atlas connection string with target database (e.g. `mongodb+srv://user:pass@cluster.mongodb.net/ShivMineral?retryWrites=true&w=majority`)
      - `SHEET_WEBHOOK_URL`: Your Google Apps Script deployment URL.
      - `TZ`: `Asia/Kolkata`
 
