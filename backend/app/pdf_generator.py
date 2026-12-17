@@ -1475,14 +1475,12 @@ def generate_daywise_pdf(
     story.append(meta_table)
     story.append(Spacer(1, 6))
 
-    # 3. Top KPI Summary Grid (7 cards)
+    # 3. Top KPI Summary Grid (6 cards)
     net_profit = round(grand - expense, 2)
-    kpi_col_w = [W / 7.0] * 7
+    kpi_col_w = [W / 6.0] * 6
     cash_val_p = Paragraph(f"<font color='#15803D'><b>{RUPEE} {format_inr(cash)}</b></font>", kpi_val)
     online_val_p = Paragraph(f"<font color='#1D4ED8'><b>{RUPEE} {format_inr(online)}</b></font>", kpi_val)
     exp_val_p = Paragraph(f"<font color='#B91C1C'><b>{RUPEE} {format_inr(expense)}</b></font>", kpi_val)
-    net_color = '#15803D' if net >= 0 else '#B91C1C'
-    net_val_p = Paragraph(f"<font color='{net_color}'><b>{RUPEE} {format_inr(net)}</b></font>", kpi_val)
     grand_val_p = Paragraph(f"<b>{RUPEE} {format_inr(grand)}</b>", kpi_val)
     np_color = '#15803D' if net_profit >= 0 else '#B91C1C'
     net_profit_kpi_p = Paragraph(f"<font color='{np_color}'><b>{RUPEE} {format_inr(net_profit)}</b></font>", kpi_val)
@@ -1501,7 +1499,6 @@ def generate_daywise_pdf(
             Paragraph("TOTAL CASH IN", kpi_title),
             Paragraph("TOTAL UPI / ONLINE", kpi_title),
             exp_cell[0],
-            Paragraph("NET CASH IN HAND", kpi_title),
             Paragraph("GRAND TOTAL BILLING", kpi_title),
             Paragraph("FINAL NET PROFIT", kpi_title),
             Paragraph("TOTAL CREDIT / UDHAAR", kpi_title),
@@ -1510,7 +1507,6 @@ def generate_daywise_pdf(
             cash_val_p,
             online_val_p,
             exp_cell[1],
-            net_val_p,
             grand_val_p,
             net_profit_kpi_p,
             deb_val_p,
@@ -1760,78 +1756,7 @@ def generate_daywise_pdf(
     settle_table = Table(settle_rows, colWidths=settle_col_w)
     settle_table.setStyle(TableStyle(settle_table_styles))
 
-    # Two-Column Colorful Summary Table (Total Cash vs Total UPI / Online)
-    box_w = (W - 12) / 2.0
-    cash_col_styles = [
-        ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#F0FDF4")),
-        ("BOX", (0, 0), (-1, -1), 1.5, colors.HexColor("#22C55E")),
-        ("ALIGN", (0, 0), (-1, -1), "CENTER"),
-        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-        ("TOPPADDING", (0, 0), (-1, 0), 6),
-        ("BOTTOMPADDING", (0, 0), (-1, 0), 2),
-        ("TOPPADDING", (0, 1), (-1, 1), 1),
-        ("BOTTOMPADDING", (0, 1), (-1, 1), 3),
-        ("TOPPADDING", (0, 2), (-1, 2), 2),
-        ("BOTTOMPADDING", (0, 2), (-1, 2), 6),
-        ("LEFTPADDING", (0, 0), (-1, -1), 8),
-        ("RIGHTPADDING", (0, 0), (-1, -1), 8),
-    ]
-    upi_col_styles = [
-        ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#EFF6FF")),
-        ("BOX", (0, 0), (-1, -1), 1.5, colors.HexColor("#3B82F6")),
-        ("ALIGN", (0, 0), (-1, -1), "CENTER"),
-        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-        ("TOPPADDING", (0, 0), (-1, 0), 6),
-        ("BOTTOMPADDING", (0, 0), (-1, 0), 2),
-        ("TOPPADDING", (0, 1), (-1, 1), 1),
-        ("BOTTOMPADDING", (0, 1), (-1, 1), 3),
-        ("TOPPADDING", (0, 2), (-1, 2), 2),
-        ("BOTTOMPADDING", (0, 2), (-1, 2), 6),
-        ("LEFTPADDING", (0, 0), (-1, -1), 8),
-        ("RIGHTPADDING", (0, 0), (-1, -1), 8),
-    ]
-
-    cash_box_title = S("CashBoxT", fontName=FONT_BOLD, fontSize=9.5, leading=12, alignment=1, textColor=colors.HexColor("#166534"))
-    cash_box_sub = S("CashBoxS", fontName=FONT_NORMAL, fontSize=7.5, leading=10, alignment=1, textColor=colors.HexColor("#15803D"))
-    cash_box_val = S("CashBoxV", fontName=FONT_BOLD, fontSize=13.5, leading=16, alignment=1, textColor=colors.HexColor("#15803D") if total_cash_summary >= 0 else colors.HexColor("#B91C1C"))
-
-    upi_box_title = S("UpiBoxT", fontName=FONT_BOLD, fontSize=9.5, leading=12, alignment=1, textColor=colors.HexColor("#1E40AF"))
-    upi_box_sub = S("UpiBoxS", fontName=FONT_NORMAL, fontSize=7.5, leading=10, alignment=1, textColor=colors.HexColor("#2563EB"))
-    upi_box_val = S("UpiBoxV", fontName=FONT_BOLD, fontSize=13.5, leading=16, alignment=1, textColor=colors.HexColor("#1D4ED8"))
-
-    cash_box_data = [
-        [Paragraph("<b>TOTAL CASH</b>", cash_box_title)],
-        [Paragraph("Net Profit &minus; Total UPI / Online Collection", cash_box_sub)],
-        [Paragraph(f"<b>{RUPEE} {format_inr(total_cash_summary)}</b>", cash_box_val)],
-    ]
-    cash_box_table = Table(cash_box_data, colWidths=[box_w])
-    cash_box_table.setStyle(TableStyle(cash_col_styles))
-
-    upi_box_data = [
-        [Paragraph("<b>TOTAL UPI / ONLINE</b>", upi_box_title)],
-        [Paragraph("Total UPI / Online Collection", upi_box_sub)],
-        [Paragraph(f"<b>{RUPEE} {format_inr(online)}</b>", upi_box_val)],
-    ]
-    upi_box_table = Table(upi_box_data, colWidths=[box_w])
-    upi_box_table.setStyle(TableStyle(upi_col_styles))
-
-    two_col_summary = Table(
-        [[cash_box_table, "", upi_box_table]],
-        colWidths=[box_w, 12, box_w]
-    )
-    two_col_summary.setStyle(TableStyle([
-        ("LEFTPADDING", (0, 0), (-1, -1), 0),
-        ("RIGHTPADDING", (0, 0), (-1, -1), 0),
-        ("TOPPADDING", (0, 0), (-1, -1), 0),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 0),
-        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-    ]))
-
-    story.append(KeepTogether([
-        settle_table,
-        Spacer(1, 8),
-        two_col_summary,
-    ]))
+    story.append(KeepTogether(settle_table))
 
     story.append(Spacer(1, 12))
     sign_data = [

@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useI18n } from '../i18n';
 import { useToast } from '../components/Toast';
-import { api, post } from '../api';
+import { api, post, put } from '../api';
 import { n, cur, dt, now } from '../utils';
 import BackBar from '../components/BackBar';
 import WeighbridgeSlipModal from '../components/WeighbridgeSlipModal';
@@ -10,12 +11,16 @@ import './TruckLoad.css';
 export default function TruckLoad() {
   const { lang, t } = useI18n();
   const { toast } = useToast();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
 
   const [parties, setParties] = useState([]);
   const [sites, setSites] = useState([]);
   const [recentLoads, setRecentLoads] = useState([]);
   const [selectedSlipLoad, setSelectedSlipLoad] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [editingLoadId, setEditingLoadId] = useState(null);
 
   // Form State
   const [entryMode, setEntryMode] = useState('normal'); // 'normal' | 'site'
@@ -74,6 +79,108 @@ export default function TruckLoad() {
   useEffect(() => {
     loadData();
   }, []);
+
+  const toDateTimeLocal = (d) => {
+    if (!d) return now();
+    try {
+      const s = String(d).trim();
+      let parseable = s;
+      if (s.includes('T') && !s.endsWith('Z') && !/[+-]\d{2}:\d{2}$/.test(s)) {
+        parseable = s + 'Z';
+      }
+      const dateObj = new Date(parseable);
+      if (isNaN(dateObj.getTime())) return now();
+      const pad = (v) => String(v).padStart(2, '0');
+      return `${dateObj.getFullYear()}-${pad(dateObj.getMonth() + 1)}-${pad(dateObj.getDate())}T${pad(dateObj.getHours())}:${pad(dateObj.getMinutes())}`;
+    } catch {
+      return now();
+    }
+  };
+
+  const resetFormFields = () => {
+    setEditingLoadId(null);
+    setDate(now());
+    setVehicleNo('');
+    setPartyId('');
+    setSiteId('');
+    setPaidTogether(false);
+    setPendingBilling(false);
+    setSandType('Sand / રેતી');
+    setLoadedKg('0');
+    setEmptyKg('0');
+    setRoyaltyPassNo('');
+    setRoyaltyTon('');
+    setMTon('');
+    setUserEditedMTon(false);
+    setAmount('');
+    setCash('');
+    setOnline('');
+    setUpiAccount('');
+    setRemaining('');
+    setManualFlags({ amount: false, cash: false, online: false, remaining: false });
+    setDistrict('');
+    setNotes('');
+  };
+
+  const startEditLoad = (l) => {
+    if (!l || !l._id) return;
+    if (l.settlementId) {
+      toast(
+        lang === 'gu'
+          ? 'આ લોડ પહેલેથી જ સાઇટ સેટલમેન્ટમાં સામેલ છે, તેને એડિટ કરી શકાય નહીં.'
+          : 'This load is already included in a Site Settlement and cannot be edited.'
+      );
+      return;
+    }
+    const mode = l.entryType === 'site' || l.site ? 'site' : 'normal';
+    setEditingLoadId(l._id);
+    setEntryMode(mode);
+    setDate(toDateTimeLocal(l.date));
+    setVehicleNo(String(l.vehicleNo || '').toUpperCase());
+    setPartyId(typeof l.party === 'object' ? (l.party?._id || '') : (l.party || ''));
+    setSiteId(typeof l.site === 'object' ? (l.site?._id || '') : (l.site || ''));
+    setPaidTogether(Boolean(l.paidTogether));
+    setSandType(l.sandType || 'Sand / રેતી');
+    setRoyaltyPassNo(l.royaltyPassNo || '');
+    const rTon = Number(l.royaltyTon || l.rton || 0);
+    setRoyaltyTon(rTon > 0 ? String(rTon) : '');
+    const netT = Number(l.netTon || l.mton || 0);
+    setMTon(netT > 0 ? String(netT) : '');
+    setUserEditedMTon(false);
+
+    const aVal = Number(l.amount || 0);
+    const cVal = Number(l.cash || 0);
+    const oVal = Number(l.online || l.upi || 0);
+    const rVal = Number(l.remaining ?? Math.max(0, aVal - (cVal + oVal)));
+
+    setAmount(aVal > 0 ? String(aVal) : '');
+    setCash(cVal > 0 ? String(cVal) : (aVal > 0 ? '0' : ''));
+    setOnline(oVal > 0 ? String(oVal) : (aVal > 0 ? '0' : ''));
+    setRemaining(rVal > 0 ? String(rVal) : (aVal > 0 ? '0' : ''));
+    setManualFlags({
+      amount: aVal > 0,
+      cash: cVal > 0 || aVal > 0,
+      online: oVal > 0 || aVal > 0,
+      remaining: rVal > 0 || aVal > 0,
+    });
+    setUpiAccount(l.upiAccount || '');
+    setNotes(l.notes || l.remarks || '');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  useEffect(() => {
+    const stateLoad = location.state?.editLoad;
+    const editId = searchParams.get('edit');
+    if (stateLoad && stateLoad._id) {
+      startEditLoad(stateLoad);
+    } else if (editId) {
+      api(`loads/${editId}`)
+        .then((doc) => {
+          if (doc && doc._id) startEditLoad(doc);
+        })
+        .catch((err) => toast(err.message || 'Failed to load entry for editing'));
+    }
+  }, [location.state, searchParams]);
 
   // Helpers for financial calculations
   const isEntered = (v) => v !== '' && v !== null && v !== undefined;
@@ -393,32 +500,25 @@ export default function TruckLoad() {
         remarks: notes,
       };
 
-      const savedLoad = await post('loads', payload);
-      toast(t('saved'));
+      const savedLoad = editingLoadId
+        ? await put(`loads/${editingLoadId}`, payload)
+        : await post('loads', payload);
+      toast(
+        editingLoadId
+          ? (lang === 'gu' ? 'એન્ટ્રી સફળતાપૂર્વક અપડેટ થઈ ગઈ!' : 'Entry updated successfully!')
+          : t('saved')
+      );
 
-      // Reset form fields
-      setVehicleNo('');
-      setPartyId('');
-      setSiteId('');
-      setPaidTogether(false);
-      setPendingBilling(false);
-      setLoadedKg('0');
-      setEmptyKg('0');
-      setRoyaltyPassNo('');
-      setRoyaltyTon('');
-      setMTon('');
-      setUserEditedMTon(false);
-      setAmount('');
-      setCash('');
-      setOnline('');
-      setUpiAccount('');
-      setRemaining('');
-      setManualFlags({ amount: false, cash: false, online: false, remaining: false });
-      setDistrict('');
-      setNotes('');
+      const wasEditing = Boolean(editingLoadId);
+      resetFormFields();
+      if (wasEditing && searchParams.get('edit')) {
+        navigate('/load', { replace: true });
+      }
 
       // Open slip modal for immediate print or WhatsApp share
-      setSelectedSlipLoad(savedLoad);
+      if (!wasEditing) {
+        setSelectedSlipLoad(savedLoad);
+      }
 
       // Refresh recent loads
       loadData();
@@ -500,6 +600,29 @@ export default function TruckLoad() {
             </button>
           </div>
         </div>
+
+        {/* Editing Mode Banner */}
+        {editingLoadId && (
+          <div className="tl-edit-banner">
+            <span>
+              {lang === 'gu'
+                ? `એન્ટ્રી સુધારો મોડ: ${vehicleNo || ''}`
+                : `Editing Entry: ${vehicleNo || ''}`}
+            </span>
+            <button
+              type="button"
+              className="tl-link-btn"
+              onClick={() => {
+                resetFormFields();
+                if (searchParams.get('edit')) {
+                  navigate('/load', { replace: true });
+                }
+              }}
+            >
+              {lang === 'gu' ? 'રદ કરો' : 'Cancel Edit'}
+            </button>
+          </div>
+        )}
 
         {/* Site Entry Mode Notice Banner */}
         {entryMode === 'site' && (
@@ -1002,10 +1125,27 @@ export default function TruckLoad() {
             >
               {saving
                 ? t('saving')
+                : editingLoadId
+                ? (lang === 'gu' ? 'એન્ટ્રી અપડેટ કરો' : 'Update Entry')
                 : entryMode === 'site'
                 ? (lang === 'gu' ? 'સાઇટ એન્ટ્રી સાચવો' : 'Save Entry')
                 : (lang === 'gu' ? 'એન્ટ્રી સાચવો' : 'Save Entry')}
             </button>
+
+            {editingLoadId && (
+              <button
+                type="button"
+                className="tl-cancel-btn"
+                onClick={() => {
+                  resetFormFields();
+                  if (searchParams.get('edit')) {
+                    navigate('/load', { replace: true });
+                  }
+                }}
+              >
+                {lang === 'gu' ? 'રદ કરો' : 'Cancel Edit'}
+              </button>
+            )}
           </div>
         </form>
       </div>
@@ -1113,15 +1253,25 @@ export default function TruckLoad() {
                           lang === 'gu' ? 'ચૂકતે' : 'Nil'
                         )}
                       </td>
-                      <td style={{ textAlign: 'center' }}>
-                        <button
-                          type="button"
-                          className="ctrl-btn"
-                          style={{ height: '30px', padding: '0 10px', fontSize: '12px' }}
-                          onClick={() => setSelectedSlipLoad(l)}
-                        >
-                          🖨️ {t('slip')}
-                        </button>
+                      <td style={{ textAlign: 'center', whiteSpace: 'nowrap' }}>
+                        <div style={{ display: 'inline-flex', gap: '6px', alignItems: 'center' }}>
+                          <button
+                            type="button"
+                            className="ctrl-btn"
+                            style={{ height: '30px', padding: '0 10px', fontSize: '12px' }}
+                            onClick={() => startEditLoad(l)}
+                          >
+                            ✏️ {lang === 'gu' ? 'સુધારો' : 'Edit'}
+                          </button>
+                          <button
+                            type="button"
+                            className="ctrl-btn"
+                            style={{ height: '30px', padding: '0 10px', fontSize: '12px' }}
+                            onClick={() => setSelectedSlipLoad(l)}
+                          >
+                            🖨️ {t('slip')}
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );

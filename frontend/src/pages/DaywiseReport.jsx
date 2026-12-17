@@ -224,15 +224,6 @@ export default function DaywiseReport() {
               </div>
             </div>
 
-            <div className="stat-card" style={{ borderLeft: `4px solid ${report.net >= 0 ? '#10b981' : '#ef4444'}` }}>
-              <div className="stat-meta">
-                <span className="stat-label">{t('netC')}</span>
-                <span className="stat-value" style={{ color: report.net >= 0 ? 'var(--success)' : 'var(--danger)' }}>
-                  {cur(report.net)}
-                </span>
-              </div>
-            </div>
-
             <div className="stat-card" style={{ borderLeft: '4px solid #6366f1' }}>
               <div className="stat-meta">
                 <span className="stat-label">{t('grand')}</span>
@@ -526,74 +517,6 @@ export default function DaywiseReport() {
                           >
                             {cur(netProfit)}
                           </span>
-                        </div>
-                      </div>
-
-                      {/* Colorful Two-Column Summary */}
-                      <div
-                        style={{
-                          display: 'grid',
-                          gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
-                          gap: '14px',
-                          marginTop: '16px',
-                        }}
-                      >
-                        {/* Box 1: Total Cash */}
-                        <div
-                          style={{
-                            background: '#f0fdf4',
-                            border: '1.5px solid #86efac',
-                            borderRadius: '8px',
-                            padding: '14px 18px',
-                            textAlign: 'center',
-                          }}
-                        >
-                          <div style={{ fontSize: '13px', fontWeight: '800', color: '#166534', letterSpacing: '0.03em' }}>
-                            {lang === 'gu' ? 'કુલ રોકડ (TOTAL CASH)' : 'TOTAL CASH'}
-                          </div>
-                          <div style={{ fontSize: '11.5px', color: '#15803d', marginTop: '2px' }}>
-                            {lang === 'gu' ? 'ચોખ્ખો નફો − કુલ UPI / ઓનલાઇન' : 'Net Profit − Total UPI / Online Collection'}
-                          </div>
-                          <div
-                            className="font-mono"
-                            style={{
-                              fontSize: '22px',
-                              fontWeight: '900',
-                              color: totalCash >= 0 ? '#15803d' : '#b91c1c',
-                              marginTop: '8px',
-                            }}
-                          >
-                            {cur(totalCash)}
-                          </div>
-                        </div>
-
-                        {/* Box 2: Total UPI / Online */}
-                        <div
-                          style={{
-                            background: '#eff6ff',
-                            border: '1.5px solid #93c5fd',
-                            borderRadius: '8px',
-                            padding: '14px 18px',
-                            textAlign: 'center',
-                          }}
-                        >
-                          <div style={{ fontSize: '13px', fontWeight: '800', color: '#1e40af', letterSpacing: '0.03em' }}>
-                            {lang === 'gu' ? 'કુલ UPI / ઓનલાઇન' : 'TOTAL UPI / ONLINE'}
-                          </div>
-                          <div style={{ fontSize: '11.5px', color: '#2563eb', marginTop: '2px' }}>
-                            {lang === 'gu' ? 'કુલ UPI / ઓનલાઇન કલેક્શન' : 'Total UPI / Online Collection'}
-                          </div>
-                          <div
-                            className="font-mono"
-                            style={{
-                              fontSize: '22px',
-                              fontWeight: '900',
-                              color: '#1d4ed8',
-                              marginTop: '8px',
-                            }}
-                          >
-                            {cur(totalOnline)}
-                          </div>
                         </div>
                       </div>
                     </>

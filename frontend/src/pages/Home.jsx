@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { B, useI18n } from '../i18n';
 import { api } from '../api';
 import { n, cur, dt, today } from '../utils';
@@ -7,6 +7,7 @@ import WeighbridgeSlipModal from '../components/WeighbridgeSlipModal';
 
 export default function Home() {
   const { lang, t } = useI18n();
+  const navigate = useNavigate();
   const [parties, setParties] = useState([]);
   const [recent, setRecent] = useState([]);
   const [selectedSlipLoad, setSelectedSlipLoad] = useState(null);
@@ -172,15 +173,25 @@ export default function Home() {
                     <td className="num font-mono">{n(l.netTon)} t</td>
                     <td className="num font-mono" style={{ color: 'var(--primary)', fontWeight: '700' }}>{cur(l.amount)}</td>
                     <td className="num font-mono" style={{ color: 'var(--success)' }}>{l.cash ? cur(l.cash) : '-'}</td>
-                    <td style={{ textAlign: 'center' }}>
-                      <button
-                        type="button"
-                        className="ctrl-btn"
-                        style={{ height: '30px', padding: '0 10px', fontSize: '12px' }}
-                        onClick={() => setSelectedSlipLoad(l)}
-                      >
-                        🖨️ {t('slip')}
-                      </button>
+                    <td style={{ textAlign: 'center', whiteSpace: 'nowrap' }}>
+                      <div style={{ display: 'inline-flex', gap: '6px', alignItems: 'center' }}>
+                        <button
+                          type="button"
+                          className="ctrl-btn"
+                          style={{ height: '30px', padding: '0 10px', fontSize: '12px' }}
+                          onClick={() => navigate(`/load?edit=${l._id}`, { state: { editLoad: l } })}
+                        >
+                          ✏️ {lang === 'gu' ? 'સુધારો' : 'Edit'}
+                        </button>
+                        <button
+                          type="button"
+                          className="ctrl-btn"
+                          style={{ height: '30px', padding: '0 10px', fontSize: '12px' }}
+                          onClick={() => setSelectedSlipLoad(l)}
+                        >
+                          🖨️ {t('slip')}
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))
