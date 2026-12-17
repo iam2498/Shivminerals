@@ -59,13 +59,14 @@ export default function TruckLoad() {
   const [newSiteAddress, setNewSiteAddress] = useState('');
   const [newSiteRate, setNewSiteRate] = useState('');
   const [savingNewSite, setSavingNewSite] = useState(false);
+  const [recentSearch, setRecentSearch] = useState('');
 
   // Load parties, sites and recent loads
   const loadData = async () => {
     try {
       const [ps, rls, ss] = await Promise.all([
         api('parties').catch(() => []),
-        api('loads?limit=8').catch(() => []),
+        api('loads?limit=30').catch(() => []),
         api('sites').catch(() => []),
       ]);
       setParties(ps || []);
@@ -1152,8 +1153,16 @@ export default function TruckLoad() {
 
       {/* Recent Loads List Table */}
       <div className="table-card">
-        <div className="table-toolbar">
-          <h3 className="section-title" style={{ margin: 0 }}>📋 {t('recent')}</h3>
+        <div className="table-toolbar" style={{ flexWrap: 'wrap', gap: '10px' }}>
+          <h3 className="section-title" style={{ margin: 0 }}>{t('recent')}</h3>
+          <input
+            type="text"
+            className="tl-input"
+            value={recentSearch}
+            onChange={(e) => setRecentSearch(e.target.value)}
+            placeholder={lang === 'gu' ? 'વાહન, પાર્ટી કે સાઇટ શોધો...' : 'Search vehicle, party, site, pass...'}
+            style={{ maxWidth: '280px', height: '38px', fontSize: '13.5px' }}
+          />
         </div>
         <div className="table-responsive">
           <table className="data-table">
@@ -1170,8 +1179,20 @@ export default function TruckLoad() {
               </tr>
             </thead>
             <tbody>
-              {recentLoads.length > 0 ? (
-                recentLoads.map((l) => {
+              {(() => {
+                const q = recentSearch.trim().toLowerCase();
+                const filteredRecent = q
+                  ? recentLoads.filter((l) => {
+                      const v = String(l.vehicleNo || '').toLowerCase();
+                      const p = String(typeof l.party === 'object' ? (l.party?.name || '') : (l.party || '')).toLowerCase();
+                      const s = String(typeof l.site === 'object' ? (l.site?.name || '') : (l.siteName || l.site || '')).toLowerCase();
+                      const pass = String(l.royaltyPassNo || '').toLowerCase();
+                      return v.includes(q) || p.includes(q) || s.includes(q) || pass.includes(q);
+                    })
+                  : recentLoads;
+
+                return filteredRecent.length > 0 ? (
+                filteredRecent.map((l) => {
                   const cVal = Number(l.cash || 0);
                   const oVal = Number(l.online || l.upi || 0);
                   const totalPaid = Number(l.paidAmount) || (cVal + oVal);
@@ -1282,7 +1303,8 @@ export default function TruckLoad() {
                     {t('none')}
                   </td>
                 </tr>
-              )}
+              );
+              })()}
             </tbody>
           </table>
         </div>

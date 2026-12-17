@@ -2796,4 +2796,69 @@ table.data-table .num {
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3) !important;
 }
 
+/* Clean Segmented Tabs & Minimal Form Controls (used across Expenses, Employees, PaymentIn) */
+.clean-tabs-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.clean-tabs {
+  display: inline-flex;
+  background: #f1f5f9;
+  padding: 4px;
+  border-radius: 10px;
+  border: 1px solid var(--border-color);
+  gap: 4px;
+}
+
+[data-theme="dark"] .clean-tabs {
+  background: var(--bg-card-subtle);
+}
+
+.clean-tab-btn {
+  min-height: 38px;
+  padding: 6px 18px;
+  font-size: 13.5px;
+  font-weight: 600;
+  font-family: var(--font-base);
+  border-radius: 7px;
+  border: none;
+  cursor: pointer;
+  background: transparent;
+  color: var(--text-muted);
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.clean-tab-btn:hover {
+  color: var(--text-main);
+}
+
+.clean-tab-btn.active {
+  background: var(--bg-card);
+  color: var(--primary);
+  font-weight: 700;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1);
+}
+
+.clean-form input,
+.clean-form select,
+.clean-form textarea {
+  height: 46px;
+  padding: 0 14px;
+  border-radius: 10px;
+  font-size: 15px;
+  box-shadow: var(--shadow-sm);
+}
+
+.clean-form textarea {
+  height: auto;
+  padding: 10px 14px;
+}
+
+
 

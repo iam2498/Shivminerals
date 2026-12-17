@@ -52,24 +52,13 @@ export default function Expenses() {
   const [loadingReport, setLoadingReport] = useState(false);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
 
+  // Active Tab: 'entry' | 'report'
+  const [activeTab, setActiveTab] = useState(initialStaff ? "report" : "entry");
+
   // Manage Categories Modal
   const [showManageModal, setShowManageModal] = useState(false);
   const [newCatName, setNewCatName] = useState("");
   const [savingCat, setSavingCat] = useState(false);
-
-  // Business Settings Modal
-  const [showBizModal, setShowBizModal] = useState(false);
-  const [bizForm, setBizForm] = useState({
-    name: "",
-    nameGu: "",
-    tagline: "",
-    taglineGu: "",
-    address: "",
-    phone: "",
-    gstin: "",
-    footerNote: "",
-  });
-  const [savingBiz, setSavingBiz] = useState(false);
 
   // Race condition protection ref
   const reportReqIdRef = useRef(0);
@@ -319,36 +308,6 @@ export default function Expenses() {
     }
   };
 
-  // Business Settings Modal Handler
-  const openBizModal = () => {
-    setBizForm({
-      name: biz?.name || "",
-      nameGu: biz?.nameGu || "",
-      tagline: biz?.tagline || "",
-      taglineGu: biz?.taglineGu || "",
-      address: biz?.addr || "",
-      phone: biz?.tel || "",
-      gstin: biz?.gstin || "",
-      footerNote: biz?.footerNote || "",
-    });
-    setShowBizModal(true);
-  };
-
-  const handleSaveBizSettings = async (e) => {
-    e.preventDefault();
-    setSavingBiz(true);
-    try {
-      await put(ENDPOINTS.settingsBusiness, bizForm);
-      toast(t("settingsSaved") || "Settings saved!");
-      if (refreshBiz) await refreshBiz();
-      setShowBizModal(false);
-    } catch (err) {
-      toast(err.message);
-    } finally {
-      setSavingBiz(false);
-    }
-  };
-
   // Category breakdown for on-screen report
   const categorySummary = React.useMemo(() => {
     if (!empReport?.items || empReport.items.length === 0) return [];
@@ -368,10 +327,29 @@ export default function Expenses() {
     : t("allCategories");
 
   return (
-    <div>
-      <BackBar />
+    <div className="clean-form">
+      <div className="clean-tabs-bar noprint">
+        <BackBar />
+        <div className="clean-tabs" role="tablist" aria-label="Expenses View">
+          <button
+            type="button"
+            className={`clean-tab-btn ${activeTab === "entry" ? "active" : ""}`}
+            onClick={() => setActiveTab("entry")}
+          >
+            {lang === "gu" ? "નવો ખર્ચ ઉમેરો" : "Add Expense"}
+          </button>
+          <button
+            type="button"
+            className={`clean-tab-btn ${activeTab === "report" ? "active" : ""}`}
+            onClick={() => setActiveTab("report")}
+          >
+            {t("expReport")}
+          </button>
+        </div>
+      </div>
 
       {/* Log New Expense Panel */}
+      {activeTab === "entry" && (
       <div className="panel-card">
         <div
           className="panel-title"
@@ -383,33 +361,18 @@ export default function Expenses() {
             gap: "8px",
           }}
         >
-          <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-            <span>⛽</span>
-            <span>
-              {t("exp")} &bull;{" "}
-              {lang === "gu" ? "નવો ખર્ચ ઉમેરો" : "Log New Expense"}
-            </span>
-          </div>
-          <div style={{ display: "flex", gap: "8px" }}>
-            <button
-              type="button"
-              className="btn-cfg"
-              onClick={openBizModal}
-              title={t("businessSettings") || "Business Settings"}
-            >
-              <span>🏢</span>
-              <span>{t("businessSettings") || "Business Info"}</span>
-            </button>
-            <button
-              type="button"
-              className="btn-cfg"
-              onClick={() => setShowManageModal(true)}
-              title="Configure Categories"
-            >
-              <span>⚙️</span>
-              <span>{t("manageCategories")}</span>
-            </button>
-          </div>
+          <span>
+            {t("exp")} &bull;{" "}
+            {lang === "gu" ? "નવો ખર્ચ ઉમેરો" : "Log New Expense"}
+          </span>
+          <button
+            type="button"
+            className="btn-cfg"
+            onClick={() => setShowManageModal(true)}
+            title="Configure Categories"
+          >
+            <span>{t("manageCategories")}</span>
+          </button>
         </div>
 
         <form onSubmit={handleSaveExpense}>
@@ -417,43 +380,38 @@ export default function Expenses() {
             {/* 1. Date */}
             <div className="form-group">
               <label className="form-label" htmlFor="exp-d">
-                {t("date")}
+                <span>{t("date")}</span>
+                <span className="label-hint">{lang === "gu" ? "આજની તારીખ" : "Auto-filled"}</span>
               </label>
-              <div className="input-wrap">
-                <span className="input-icon">📅</span>
-                <input
-                  id="exp-d"
-                  type="date"
-                  value={expDate}
-                  onChange={(e) => setExpDate(e.target.value)}
-                  required
-                />
-              </div>
+              <input
+                id="exp-d"
+                type="date"
+                value={expDate}
+                onChange={(e) => setExpDate(e.target.value)}
+                required
+              />
             </div>
 
             {/* 2. Staff Name: Select from the staff list by ID */}
             <div className="form-group">
               <label className="form-label" htmlFor="exp-nm">
-                <span>{t("staffName")} *</span>
+                <span>{t("staffName")} <span style={{ color: "var(--danger)" }}>*</span></span>
                 <span className="label-hint">{t("pickStaff")}</span>
               </label>
-              <div className="input-wrap">
-                <span className="input-icon">👤</span>
-                <select
-                  id="exp-nm"
-                  value={selectedStaffId}
-                  onChange={(e) => setSelectedStaffId(e.target.value)}
-                  required
-                >
-                  <option value="">-- {t("pickStaff")} --</option>
-                  {staffList.map((e) => (
-                    <option key={e._id} value={e._id}>
-                      {e.name} {e.role ? `(${e.role})` : ""}
-                    </option>
-                  ))}
-                  <option value="__other__">{t("otherPayee")}</option>
-                </select>
-              </div>
+              <select
+                id="exp-nm"
+                value={selectedStaffId}
+                onChange={(e) => setSelectedStaffId(e.target.value)}
+                required
+              >
+                <option value="">-- {t("pickStaff")} --</option>
+                {staffList.map((e) => (
+                  <option key={e._id} value={e._id}>
+                    {e.name} {e.role ? `(${e.role})` : ""}
+                  </option>
+                ))}
+                <option value="__other__">{t("otherPayee")}</option>
+              </select>
             </div>
 
             {/* 3. Expense Category Selection */}
@@ -461,31 +419,26 @@ export default function Expenses() {
               <label
                 className="form-label"
                 htmlFor="exp-cat"
-                style={{ marginBottom: "4px" }}
               >
-                <span>{t("category")} *</span>
+                <span>{t("category")} <span style={{ color: "var(--danger)" }}>*</span></span>
               </label>
-              <div className="input-wrap">
-                <span className="input-icon">🏷️</span>
-                <select
-                  id="exp-cat"
-                  value={selectedCategory}
-                  onChange={(e) => setSelectedCategory(e.target.value)}
-                  required
-                >
-                  <option value="">-- {t("pickCategory")} --</option>
-                  {categoryList.map((c) => (
-                    <option key={c._id || c.name} value={c.name}>
-                      {categoryDisplay(c.name, lang)}
-                    </option>
-                  ))}
-                  <option value="__other__">{t("otherCategory")}</option>
-                </select>
-              </div>
+              <select
+                id="exp-cat"
+                value={selectedCategory}
+                onChange={(e) => setSelectedCategory(e.target.value)}
+                required
+              >
+                <option value="">-- {t("pickCategory")} --</option>
+                {categoryList.map((c) => (
+                  <option key={c._id || c.name} value={c.name}>
+                    {categoryDisplay(c.name, lang)}
+                  </option>
+                ))}
+                <option value="__other__">{t("otherCategory")}</option>
+              </select>
               {isSalaryAdvanceCat(selectedCategory) && (
-                <div style={{ marginTop: "6px", fontSize: "12px", color: "#b45309", background: "#fef3c7", padding: "5px 10px", borderRadius: "6px", border: "1px solid #fde68a", display: "flex", alignItems: "center", gap: "6px" }}>
-                  <span>🤝</span>
-                  <span>{lang === "gu" ? "આ રકમ પગાર એડવાન્સ / ઉપાડ તરીકે ગણાશે અને કર્મચારી ખાતાવહીમાં અલગથી ઉમેરાશે (સામાન્ય ધંધાકીય ખર્ચમાં નહીં)." : "This will be recorded as Salary Advance / Udhaar in the employee's ledger (not in general business expenses)."}</span>
+                <div style={{ marginTop: "6px", fontSize: "12px", color: "#b45309", background: "#fef3c7", padding: "6px 10px", borderRadius: "8px", border: "1px solid #fde68a" }}>
+                  {lang === "gu" ? "આ રકમ પગાર એડવાન્સ / ઉપાડ તરીકે ગણાશે અને કર્મચારી ખાતાવહીમાં અલગથી ઉમેરાશે (સામાન્ય ધંધાકીય ખર્ચમાં નહીં)." : "This will be recorded as Salary Advance / Udhaar in the employee's ledger (not in general business expenses)."}
                 </div>
               )}
             </div>
@@ -494,23 +447,20 @@ export default function Expenses() {
             {selectedStaffId === "__other__" && (
               <div className="form-group full">
                 <label className="form-label" htmlFor="custom-payee">
-                  {t("what")} *
+                  <span>{t("what")} <span style={{ color: "var(--danger)" }}>*</span></span>
                 </label>
-                <div className="input-wrap">
-                  <span className="input-icon">📝</span>
-                  <input
-                    id="custom-payee"
-                    type="text"
-                    placeholder={
-                      lang === "gu"
-                        ? "વ્યક્તિ કે પેઢીનું નામ દાખલ કરો"
-                        : "Enter payee or person name"
-                    }
-                    value={customPayee}
-                    onChange={(e) => setCustomPayee(e.target.value)}
-                    required
-                  />
-                </div>
+                <input
+                  id="custom-payee"
+                  type="text"
+                  placeholder={
+                    lang === "gu"
+                      ? "વ્યક્તિ કે પેઢીનું નામ દાખલ કરો"
+                      : "Enter payee or person name"
+                  }
+                  value={customPayee}
+                  onChange={(e) => setCustomPayee(e.target.value)}
+                  required
+                />
               </div>
             )}
 
@@ -518,83 +468,76 @@ export default function Expenses() {
             {selectedCategory === "__other__" && (
               <div className="form-group full">
                 <label className="form-label" htmlFor="custom-cat">
-                  <span>{t("customCategory")} *</span>
+                  <span>{t("customCategory")} <span style={{ color: "var(--danger)" }}>*</span></span>
                   <span className="label-hint">
                     {lang === "gu"
                       ? "નવી કેટેગરી દાખલ કરો"
                       : "Type new category name"}
                   </span>
                 </label>
-                <div className="input-wrap">
-                  <span className="input-icon">➕</span>
-                  <input
-                    id="custom-cat"
-                    type="text"
-                    placeholder={t("customCategoryPlaceholder")}
-                    value={customCategory}
-                    onChange={(e) => setCustomCategory(e.target.value)}
-                    required
-                    autoFocus
-                  />
-                </div>
+                <input
+                  id="custom-cat"
+                  type="text"
+                  placeholder={t("customCategoryPlaceholder")}
+                  value={customCategory}
+                  onChange={(e) => setCustomCategory(e.target.value)}
+                  required
+                  autoFocus
+                />
               </div>
             )}
 
             {/* 4. Notes: Remarks */}
             <div className="form-group full">
               <label className="form-label" htmlFor="exp-nt">
-                {t("notes")}
+                <span>{t("notes")}</span>
+                <span className="label-hint">{lang === "gu" ? "વૈકલ્પિક" : "Optional"}</span>
               </label>
-              <div className="input-wrap">
-                <span className="input-icon">📝</span>
-                <input
-                  id="exp-nt"
-                  type="text"
-                  placeholder={t("expNotesPlaceholder")}
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  maxLength={500}
-                />
-              </div>
+              <input
+                id="exp-nt"
+                type="text"
+                placeholder={t("expNotesPlaceholder")}
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                maxLength={500}
+              />
             </div>
 
             {/* 5. Amount */}
             <div className="form-group full">
               <label className="form-label" htmlFor="exp-amt">
-                <span>{t("amt")} *</span>
+                <span>{t("amt")} <span style={{ color: "var(--danger)" }}>*</span></span>
                 <span className="label-hint">Expense amount (₹)</span>
               </label>
-              <div className="input-wrap">
-                <span className="input-icon">₹</span>
-                <input
-                  id="exp-amt"
-                  type="number"
-                  step="any"
-                  placeholder="0.00"
-                  inputMode="decimal"
-                  value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
-                  required
-                  style={{ fontSize: "18px", fontWeight: "700" }}
-                />
-              </div>
+              <input
+                id="exp-amt"
+                type="number"
+                step="any"
+                placeholder="0.00"
+                inputMode="decimal"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                required
+                style={{ fontSize: "18px", fontWeight: "700" }}
+              />
             </div>
           </div>
 
           {/* 6. Save Button */}
           <div style={{ marginTop: "16px" }}>
             <button type="submit" className="btn-primary" disabled={saving}>
-              <span>💾</span>
               <span>{saving ? t("saving") : t("save")}</span>
             </button>
           </div>
         </form>
       </div>
+      )}
 
       {/* Expenses Report Filter Panel */}
-      <div className="panel-card noprint" style={{ marginTop: "20px" }}>
+      {activeTab === "report" && (
+      <>
+      <div className="panel-card noprint">
         <div className="panel-title">
-          <span>📊</span>
           <span>{t("expReport")}</span>
         </div>
 
@@ -604,15 +547,12 @@ export default function Expenses() {
             <label className="form-label" htmlFor="report-fr">
               {t("from")}
             </label>
-            <div className="input-wrap">
-              <span className="input-icon">📅</span>
-              <input
-                id="report-fr"
-                type="date"
-                value={fromDate}
-                onChange={(e) => setFromDate(e.target.value)}
-              />
-            </div>
+            <input
+              id="report-fr"
+              type="date"
+              value={fromDate}
+              onChange={(e) => setFromDate(e.target.value)}
+            />
           </div>
 
           {/* 2. To Date */}
@@ -620,15 +560,12 @@ export default function Expenses() {
             <label className="form-label" htmlFor="report-to">
               {t("to")}
             </label>
-            <div className="input-wrap">
-              <span className="input-icon">📅</span>
-              <input
-                id="report-to"
-                type="date"
-                value={toDate}
-                onChange={(e) => setToDate(e.target.value)}
-              />
-            </div>
+            <input
+              id="report-to"
+              type="date"
+              value={toDate}
+              onChange={(e) => setToDate(e.target.value)}
+            />
           </div>
 
           {/* 3. Select Staff */}
@@ -636,24 +573,21 @@ export default function Expenses() {
             <label className="form-label" htmlFor="report-staff">
               {t("staffName")}
             </label>
-            <div className="input-wrap">
-              <span className="input-icon">👤</span>
-              <select
-                id="report-staff"
-                value={filterStaff}
-                onChange={(e) => {
-                  setFilterStaff(e.target.value);
-                  loadReport(fromDate, toDate, e.target.value, filterCategory);
-                }}
-              >
-                <option value="">-- {t("allStaff")} --</option>
-                {staffList.map((e) => (
-                  <option key={e._id} value={e.name}>
-                    {e.name} {e.role ? `(${e.role})` : ""}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <select
+              id="report-staff"
+              value={filterStaff}
+              onChange={(e) => {
+                setFilterStaff(e.target.value);
+                loadReport(fromDate, toDate, e.target.value, filterCategory);
+              }}
+            >
+              <option value="">-- {t("allStaff")} --</option>
+              {staffList.map((e) => (
+                <option key={e._id} value={e.name}>
+                  {e.name} {e.role ? `(${e.role})` : ""}
+                </option>
+              ))}
+            </select>
           </div>
 
           {/* 4. Select Expense Category */}
@@ -661,24 +595,21 @@ export default function Expenses() {
             <label className="form-label" htmlFor="report-cat">
               {t("category")}
             </label>
-            <div className="input-wrap">
-              <span className="input-icon">🏷️</span>
-              <select
-                id="report-cat"
-                value={filterCategory}
-                onChange={(e) => {
-                  setFilterCategory(e.target.value);
-                  loadReport(fromDate, toDate, filterStaff, e.target.value);
-                }}
-              >
-                <option value="">-- {t("allCategories")} --</option>
-                {categoryList.map((c) => (
-                  <option key={c._id || c.name} value={c.name}>
-                    {categoryDisplay(c.name, lang)}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <select
+              id="report-cat"
+              value={filterCategory}
+              onChange={(e) => {
+                setFilterCategory(e.target.value);
+                loadReport(fromDate, toDate, filterStaff, e.target.value);
+              }}
+            >
+              <option value="">-- {t("allCategories")} --</option>
+              {categoryList.map((c) => (
+                <option key={c._id || c.name} value={c.name}>
+                  {categoryDisplay(c.name, lang)}
+                </option>
+              ))}
+            </select>
           </div>
         </div>
 
@@ -1243,6 +1174,8 @@ export default function Expenses() {
           </div>
         </div>
       )}
+      </>
+      )}
 
       {/* Configure Categories Admin Modal */}
       {showManageModal && (
@@ -1322,120 +1255,6 @@ export default function Expenses() {
                 </button>
               </div>
             </div>
-          </div>
-        </div>
-      )}
-
-      {/* Business Settings Modal */}
-      {showBizModal && (
-        <div className="modal-overlay" onClick={() => setShowBizModal(false)}>
-          <div className="modal-card" style={{ maxWidth: "560px" }} onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header">
-              <h3>
-                <span>🏢</span>
-                <span>{t("businessSettings")}</span>
-              </h3>
-              <button
-                type="button"
-                className="btn-secondary"
-                style={{ padding: "4px 10px", fontSize: "16px" }}
-                onClick={() => setShowBizModal(false)}
-              >
-                ✕
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveBizSettings} className="modal-body">
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
-                <div>
-                  <label className="form-label">Business Name (EN)</label>
-                  <input
-                    type="text"
-                    value={bizForm.name}
-                    onChange={(e) => setBizForm({ ...bizForm, name: e.target.value })}
-                    required
-                  />
-                </div>
-                <div>
-                  <label className="form-label">પેઢીનું નામ (GU)</label>
-                  <input
-                    type="text"
-                    value={bizForm.nameGu}
-                    onChange={(e) => setBizForm({ ...bizForm, nameGu: e.target.value })}
-                  />
-                </div>
-              </div>
-
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px", marginTop: "10px" }}>
-                <div>
-                  <label className="form-label">Tagline (EN)</label>
-                  <input
-                    type="text"
-                    value={bizForm.tagline}
-                    onChange={(e) => setBizForm({ ...bizForm, tagline: e.target.value })}
-                  />
-                </div>
-                <div>
-                  <label className="form-label">ટેગલાઈન (GU)</label>
-                  <input
-                    type="text"
-                    value={bizForm.taglineGu}
-                    onChange={(e) => setBizForm({ ...bizForm, taglineGu: e.target.value })}
-                  />
-                </div>
-              </div>
-
-              <div style={{ marginTop: "10px" }}>
-                <label className="form-label">Address / સરનામું</label>
-                <input
-                  type="text"
-                  value={bizForm.address}
-                  onChange={(e) => setBizForm({ ...bizForm, address: e.target.value })}
-                />
-              </div>
-
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px", marginTop: "10px" }}>
-                <div>
-                  <label className="form-label">Phone / Mobile</label>
-                  <input
-                    type="text"
-                    value={bizForm.phone}
-                    onChange={(e) => setBizForm({ ...bizForm, phone: e.target.value })}
-                  />
-                </div>
-                <div>
-                  <label className="form-label">GSTIN (Optional)</label>
-                  <input
-                    type="text"
-                    value={bizForm.gstin}
-                    onChange={(e) => setBizForm({ ...bizForm, gstin: e.target.value })}
-                  />
-                </div>
-              </div>
-
-              <div style={{ marginTop: "10px" }}>
-                <label className="form-label">Report Footer Note</label>
-                <input
-                  type="text"
-                  value={bizForm.footerNote}
-                  onChange={(e) => setBizForm({ ...bizForm, footerNote: e.target.value })}
-                />
-              </div>
-
-              <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px", marginTop: "16px" }}>
-                <button
-                  type="button"
-                  className="btn-secondary"
-                  onClick={() => setShowBizModal(false)}
-                >
-                  {t("close")}
-                </button>
-                <button type="submit" className="btn-primary" disabled={savingBiz}>
-                  <span>💾</span>
-                  <span>{savingBiz ? t("saving") : t("saveSettings")}</span>
-                </button>
-              </div>
-            </form>
           </div>
         </div>
       )}

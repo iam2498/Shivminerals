@@ -12,7 +12,7 @@ export default function Employees() {
   const [searchParams] = useSearchParams();
   const initialId = id || searchParams.get('id') || searchParams.get('employee') || '';
 
-  const { lang, t } = useI18n();
+  const { lang, t, biz } = useI18n();
   const { toast } = useToast();
 
   const [employees, setEmployees] = useState([]);
@@ -23,12 +23,6 @@ export default function Employees() {
   const [statement, setStatement] = useState(null);
   const [loading, setLoading] = useState(false);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
-  const [biz, setBiz] = useState({
-    name: 'SHIV MINERALS',
-    nameGu: 'શિવ મિનરલ્સ',
-    addr: 'At & Po. Ranasan, Tal. Vijapur, Dist. Mehsana, Gujarat',
-    tel: '9898012345',
-  });
 
   // Collapsible panels for quick actions
   const [showAddEmp, setShowAddEmp] = useState(false);
@@ -80,22 +74,6 @@ export default function Employees() {
       setLoading(false);
     }
   };
-
-  useEffect(() => {
-    // Load business settings for letterhead
-    api('settings/business')
-      .then((data) => {
-        if (data && data.name) {
-          setBiz({
-            name: data.name,
-            nameGu: data.nameGu,
-            addr: data.address,
-            tel: data.phone,
-          });
-        }
-      })
-      .catch((err) => console.log('Business settings load:', err));
-  }, []);
 
   useEffect(() => {
     async function init() {
@@ -269,7 +247,7 @@ export default function Employees() {
   const currentEmp = statement?.employee || employees.find((e) => e._id === selectedEmpId);
 
   return (
-    <div>
+    <div className="clean-form">
       {/* Top Header & Action Controls */}
       <div
         className="noprint"
@@ -288,13 +266,9 @@ export default function Employees() {
               fontSize: '24px',
               fontWeight: '800',
               margin: '0 0 4px 0',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '10px',
             }}
           >
-            <span>🧑‍🏭</span>
-            <span>{lang === 'gu' ? 'કર્મચારી પાર્ટી લેજર / ખાતાવહી' : 'Employee Party Ledger'}</span>
+            {lang === 'gu' ? 'કર્મચારી પાર્ટી લેજર / ખાતાવહી' : 'Employee Party Ledger'}
           </h1>
           <p style={{ margin: 0, fontSize: '13px', color: 'var(--text-muted)' }}>
             {lang === 'gu'
@@ -313,8 +287,7 @@ export default function Employees() {
             }}
             style={{ padding: '8px 16px', fontSize: '13px', fontWeight: '700' }}
           >
-            <span>👤</span>
-            <span>{showAddEmp ? (lang === 'gu' ? 'બંધ કરો' : 'Close Form') : `+ ${lang === 'gu' ? 'નવા કર્મચારી' : 'Add Staff'}`}</span>
+            {showAddEmp ? (lang === 'gu' ? 'બંધ કરો' : 'Close Form') : `+ ${lang === 'gu' ? 'નવા કર્મચારી' : 'Add Staff'}`}
           </button>
 
           <button
@@ -326,8 +299,7 @@ export default function Employees() {
             }}
             style={{ padding: '8px 16px', fontSize: '13px', fontWeight: '700' }}
           >
-            <span>💵</span>
-            <span>{showAddEntry ? (lang === 'gu' ? 'બંધ કરો' : 'Close Form') : `+ ${lang === 'gu' ? 'પગાર / ઉપાડ એન્ટ્રી' : 'Add Salary/Advance'}`}</span>
+            {showAddEntry ? (lang === 'gu' ? 'બંધ કરો' : 'Close Form') : `+ ${lang === 'gu' ? 'પગાર / ઉપાડ એન્ટ્રી' : 'Add Salary/Advance'}`}
           </button>
         </div>
       </div>
@@ -336,64 +308,56 @@ export default function Employees() {
       {showAddEmp && (
         <div className="panel-card noprint" style={{ marginBottom: '20px', borderLeft: '4px solid var(--primary)' }}>
           <div className="panel-title" style={{ fontSize: '16px', marginBottom: '14px' }}>
-            <span>👤</span>
-            <span>{lang === 'gu' ? 'નવા કર્મચારી ઉમેરો' : 'Add New Staff Member'}</span>
+            {lang === 'gu' ? 'નવા કર્મચારી ઉમેરો' : 'Add New Staff Member'}
           </div>
           <form onSubmit={handleAddEmployee}>
             <div className="form-grid">
               <div className="form-group">
                 <label className="form-label" htmlFor="new-emp-name">
-                  {lang === 'gu' ? 'કર્મચારીનું નામ' : 'Employee Name'} *
+                  <span>{lang === 'gu' ? 'કર્મચારીનું નામ' : 'Employee Name'} <span style={{ color: 'var(--danger)' }}>*</span></span>
                 </label>
-                <div className="input-wrap">
-                  <span className="input-icon">👤</span>
-                  <input
-                    id="new-emp-name"
-                    type="text"
-                    value={newEmpName}
-                    onChange={(e) => setNewEmpName(e.target.value)}
-                    placeholder="e.g. Ramesh Patel"
-                    required
-                  />
-                </div>
+                <input
+                  id="new-emp-name"
+                  type="text"
+                  value={newEmpName}
+                  onChange={(e) => setNewEmpName(e.target.value)}
+                  placeholder="e.g. Ramesh Patel"
+                  required
+                />
               </div>
 
               <div className="form-group">
                 <label className="form-label" htmlFor="new-emp-phone">
-                  {lang === 'gu' ? 'મોબાઈલ નંબર' : 'Phone Number'}
+                  <span>{lang === 'gu' ? 'મોબાઈલ નંબર' : 'Phone Number'}</span>
+                  <span className="label-hint">{lang === 'gu' ? 'વૈકલ્પિક' : 'Optional'}</span>
                 </label>
-                <div className="input-wrap">
-                  <span className="input-icon">📞</span>
-                  <input
-                    id="new-emp-phone"
-                    type="tel"
-                    value={newEmpPhone}
-                    onChange={(e) => setNewEmpPhone(e.target.value)}
-                    placeholder="10-digit mobile"
-                  />
-                </div>
+                <input
+                  id="new-emp-phone"
+                  type="tel"
+                  value={newEmpPhone}
+                  onChange={(e) => setNewEmpPhone(e.target.value)}
+                  placeholder="10-digit mobile"
+                />
               </div>
 
               <div className="form-group">
                 <label className="form-label" htmlFor="new-emp-role">
-                  {lang === 'gu' ? 'હોદ્દો / કામ' : 'Designation / Role'}
+                  <span>{lang === 'gu' ? 'હોદ્દો / કામ' : 'Designation / Role'}</span>
+                  <span className="label-hint">{lang === 'gu' ? 'વૈકલ્પિક' : 'Optional'}</span>
                 </label>
-                <div className="input-wrap">
-                  <span className="input-icon">💼</span>
-                  <input
-                    id="new-emp-role"
-                    type="text"
-                    value={newEmpRole}
-                    onChange={(e) => setNewEmpRole(e.target.value)}
-                    placeholder="e.g. Operator / Driver / Helper"
-                  />
-                </div>
+                <input
+                  id="new-emp-role"
+                  type="text"
+                  value={newEmpRole}
+                  onChange={(e) => setNewEmpRole(e.target.value)}
+                  placeholder="e.g. Operator / Driver / Helper"
+                />
               </div>
             </div>
 
             <div style={{ marginTop: '14px', display: 'flex', gap: '10px' }}>
               <button type="submit" className="btn-primary" disabled={savingEmp}>
-                {savingEmp ? (lang === 'gu' ? 'સેવ થઈ રહ્યું છે...' : 'Saving...') : `💾 ${lang === 'gu' ? 'કર્મચારી સેવ કરો' : 'Save Staff'}`}
+                {savingEmp ? (lang === 'gu' ? 'સેવ થઈ રહ્યું છે...' : 'Saving...') : (lang === 'gu' ? 'કર્મચારી સેવ કરો' : 'Save Staff')}
               </button>
               <button type="button" className="btn-secondary" onClick={() => setShowAddEmp(false)}>
                 {lang === 'gu' ? 'રદ કરો' : 'Cancel'}
@@ -407,106 +371,91 @@ export default function Employees() {
       {showAddEntry && (
         <div className="panel-card noprint" style={{ marginBottom: '20px', borderLeft: '4px solid var(--success)' }}>
           <div className="panel-title" style={{ fontSize: '16px', marginBottom: '14px' }}>
-            <span>💵</span>
-            <span>{lang === 'gu' ? 'પગાર / ઉપાડ / ચુકવણી એન્ટ્રી ઉમેરો' : 'Add Salary, Advance or Payment Entry'}</span>
+            {lang === 'gu' ? 'પગાર / ઉપાડ / ચુકવણી એન્ટ્રી ઉમેરો' : 'Add Salary, Advance or Payment Entry'}
           </div>
           <form onSubmit={handleAddEntry}>
             <div className="form-grid">
               <div className="form-group">
                 <label className="form-label" htmlFor="entry-emp-select">
-                  {lang === 'gu' ? 'કર્મચારી' : 'Employee'} *
+                  <span>{lang === 'gu' ? 'કર્મચારી' : 'Employee'} <span style={{ color: 'var(--danger)' }}>*</span></span>
                 </label>
-                <div className="input-wrap">
-                  <span className="input-icon">👤</span>
-                  <select
-                    id="entry-emp-select"
-                    value={selectedEmpId}
-                    onChange={(e) => setSelectedEmpId(e.target.value)}
-                    required
-                  >
-                    <option value="">-- {t('pickemp')} --</option>
-                    {employees.map((e) => (
-                      <option key={e._id} value={e._id}>
-                        {e.name} {e.role ? `(${e.role})` : ''}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                <select
+                  id="entry-emp-select"
+                  value={selectedEmpId}
+                  onChange={(e) => setSelectedEmpId(e.target.value)}
+                  required
+                >
+                  <option value="">-- {t('pickemp')} --</option>
+                  {employees.map((e) => (
+                    <option key={e._id} value={e._id}>
+                      {e.name} {e.role ? `(${e.role})` : ''}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               <div className="form-group">
                 <label className="form-label" htmlFor="entry-type-select">
-                  {lang === 'gu' ? 'પ્રકાર' : 'Entry Type'} *
+                  <span>{lang === 'gu' ? 'પ્રકાર' : 'Entry Type'} <span style={{ color: 'var(--danger)' }}>*</span></span>
                 </label>
-                <div className="input-wrap">
-                  <span className="input-icon">📋</span>
-                  <select
-                    id="entry-type-select"
-                    value={entryType}
-                    onChange={(e) => setEntryType(e.target.value)}
-                  >
-                    <option value="earned">💼 {lang === 'gu' ? 'પગાર જમા (Earned Salary - Credit)' : 'Salary Earned (Credit)'}</option>
-                    <option value="paid">💵 {lang === 'gu' ? 'પગાર ચુકવણી (Salary Paid - Debit)' : 'Salary Paid (Debit)'}</option>
-                    <option value="advance">🤝 {lang === 'gu' ? 'ઉપાડ / એડવાન્સ (Advance/Udhaar - Debit)' : 'Advance / Udhaar (Debit)'}</option>
-                  </select>
-                </div>
+                <select
+                  id="entry-type-select"
+                  value={entryType}
+                  onChange={(e) => setEntryType(e.target.value)}
+                >
+                  <option value="earned">{lang === 'gu' ? 'પગાર જમા (Earned Salary - Credit)' : 'Salary Earned (Credit)'}</option>
+                  <option value="paid">{lang === 'gu' ? 'પગાર ચુકવણી (Salary Paid - Debit)' : 'Salary Paid (Debit)'}</option>
+                  <option value="advance">{lang === 'gu' ? 'ઉપાડ / એડવાન્સ (Advance/Udhaar - Debit)' : 'Advance / Udhaar (Debit)'}</option>
+                </select>
               </div>
 
               <div className="form-group">
                 <label className="form-label" htmlFor="entry-dt">
                   {lang === 'gu' ? 'તારીખ અને સમય' : 'Date & Time'}
                 </label>
-                <div className="input-wrap">
-                  <span className="input-icon">📅</span>
-                  <input
-                    id="entry-dt"
-                    type="datetime-local"
-                    value={entryDate}
-                    onChange={(e) => setEntryDate(e.target.value)}
-                    required
-                  />
-                </div>
+                <input
+                  id="entry-dt"
+                  type="datetime-local"
+                  value={entryDate}
+                  onChange={(e) => setEntryDate(e.target.value)}
+                  required
+                />
               </div>
 
               <div className="form-group">
                 <label className="form-label" htmlFor="entry-amt">
-                  {lang === 'gu' ? 'રકમ (₹)' : 'Amount (₹)'} *
+                  <span>{lang === 'gu' ? 'રકમ (₹)' : 'Amount (₹)'} <span style={{ color: 'var(--danger)' }}>*</span></span>
                 </label>
-                <div className="input-wrap">
-                  <span className="input-icon">₹</span>
-                  <input
-                    id="entry-amt"
-                    type="number"
-                    step="0.01"
-                    min="0.01"
-                    value={entryAmount}
-                    onChange={(e) => setEntryAmount(e.target.value)}
-                    placeholder="0.00"
-                    required
-                  />
-                </div>
+                <input
+                  id="entry-amt"
+                  type="number"
+                  step="0.01"
+                  min="0.01"
+                  value={entryAmount}
+                  onChange={(e) => setEntryAmount(e.target.value)}
+                  placeholder="0.00"
+                  required
+                />
               </div>
 
-              <div className="form-group" style={{ gridColumn: 'span 2' }}>
+              <div className="form-group full">
                 <label className="form-label" htmlFor="entry-note">
-                  {lang === 'gu' ? 'વિગત / નોંધ' : 'Notes / Remarks'}
+                  <span>{lang === 'gu' ? 'વિગત / નોંધ' : 'Notes / Remarks'}</span>
+                  <span className="label-hint">{lang === 'gu' ? 'વૈકલ્પિક' : 'Optional'}</span>
                 </label>
-                <div className="input-wrap">
-                  <span className="input-icon">📝</span>
-                  <input
-                    id="entry-note"
-                    type="text"
-                    value={entryNotes}
-                    onChange={(e) => setEntryNotes(e.target.value)}
-                    placeholder="e.g. Diwali advance, Monthly salary, Site allowance"
-                  />
-                </div>
+                <input
+                  id="entry-note"
+                  type="text"
+                  value={entryNotes}
+                  onChange={(e) => setEntryNotes(e.target.value)}
+                  placeholder="e.g. Diwali advance, Monthly salary, Site allowance"
+                />
               </div>
             </div>
 
             <div style={{ marginTop: '14px', display: 'flex', gap: '10px' }}>
               <button type="submit" className="btn-primary" disabled={savingEntry}>
-                {savingEntry ? (lang === 'gu' ? 'સેવ થઈ રહ્યું છે...' : 'Saving...') : `💾 ${lang === 'gu' ? 'એન્ટ્રી સેવ કરો' : 'Save Entry'}`}
+                {savingEntry ? (lang === 'gu' ? 'સેવ થઈ રહ્યું છે...' : 'Saving...') : (lang === 'gu' ? 'એન્ટ્રી સેવ કરો' : 'Save Entry')}
               </button>
               <button type="button" className="btn-secondary" onClick={() => setShowAddEntry(false)}>
                 {lang === 'gu' ? 'રદ કરો' : 'Cancel'}
@@ -524,21 +473,18 @@ export default function Employees() {
             <label className="form-label" htmlFor="ledger-emp-select">
               {lang === 'gu' ? 'કર્મચારી પસંદ કરો' : 'Select Employee'} *
             </label>
-            <div className="input-wrap">
-              <span className="input-icon">👤</span>
-              <select
-                id="ledger-emp-select"
-                value={selectedEmpId}
-                onChange={(e) => handleSelectEmployee(e.target.value)}
-              >
-                <option value="">-- {t('pickemp')} --</option>
-                {employees.map((e) => (
-                  <option key={e._id} value={e._id}>
-                    {e.name} {e.role ? `(${e.role})` : ''}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <select
+              id="ledger-emp-select"
+              value={selectedEmpId}
+              onChange={(e) => handleSelectEmployee(e.target.value)}
+            >
+              <option value="">-- {t('pickemp')} --</option>
+              {employees.map((e) => (
+                <option key={e._id} value={e._id}>
+                  {e.name} {e.role ? `(${e.role})` : ''}
+                </option>
+              ))}
+            </select>
           </div>
 
           {/* From Date */}
@@ -546,15 +492,12 @@ export default function Employees() {
             <label className="form-label" htmlFor="ledger-from-date">
               {t('from')}
             </label>
-            <div className="input-wrap">
-              <span className="input-icon">📅</span>
-              <input
-                id="ledger-from-date"
-                type="date"
-                value={fromDate}
-                onChange={(e) => setFromDate(e.target.value)}
-              />
-            </div>
+            <input
+              id="ledger-from-date"
+              type="date"
+              value={fromDate}
+              onChange={(e) => setFromDate(e.target.value)}
+            />
           </div>
 
           {/* To Date */}
@@ -562,15 +505,12 @@ export default function Employees() {
             <label className="form-label" htmlFor="ledger-to-date">
               {t('to')}
             </label>
-            <div className="input-wrap">
-              <span className="input-icon">📅</span>
-              <input
-                id="ledger-to-date"
-                type="date"
-                value={toDate}
-                onChange={(e) => setToDate(e.target.value)}
-              />
-            </div>
+            <input
+              id="ledger-to-date"
+              type="date"
+              value={toDate}
+              onChange={(e) => setToDate(e.target.value)}
+            />
           </div>
         </div>
 

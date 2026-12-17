@@ -6,23 +6,34 @@ import { n, cur, dt, today } from '../utils';
 import WeighbridgeSlipModal from '../components/WeighbridgeSlipModal';
 
 export default function Home() {
-  const { lang, t } = useI18n();
+  const { lang, t, biz } = useI18n();
   const navigate = useNavigate();
   const [parties, setParties] = useState([]);
   const [recent, setRecent] = useState([]);
+  const [todaySummary, setTodaySummary] = useState({ totalLoads: 0, totalNetTon: 0, grand: 0 });
   const [selectedSlipLoad, setSelectedSlipLoad] = useState(null);
+
+  const todayStr = today();
 
   useEffect(() => {
     let isMounted = true;
     async function loadData() {
       try {
-        const [ps, rls] = await Promise.all([
+        const [ps, rls, dayData] = await Promise.all([
           api('parties').catch(() => []),
-          api('loads?limit=6').catch(() => []),
+          api('loads?limit=8').catch(() => []),
+          api(`daywise?from=${todayStr}&to=${todayStr}`).catch(() => null),
         ]);
         if (isMounted) {
           setParties(ps || []);
           setRecent(rls || []);
+          if (dayData) {
+            setTodaySummary({
+              totalLoads: Number(dayData.totalLoads || 0),
+              totalNetTon: Number(dayData.totalNetTon || 0),
+              grand: Number(dayData.grand || 0),
+            });
+          }
         }
       } catch (e) {
         console.error(e);
@@ -30,13 +41,12 @@ export default function Home() {
     }
     loadData();
     return () => { isMounted = false; };
-  }, []);
+  }, [todayStr]);
 
   const totalPending = parties.reduce((s, p) => s + (Number(p.pending) || 0), 0);
-  const todayStr = today();
-  const todayLoads = recent.filter((l) => (l.date || '').slice(0, 10) === todayStr);
-  const todayTons = todayLoads.reduce((s, l) => s + (Number(l.netTon) || 0), 0);
-  const todayAmount = todayLoads.reduce((s, l) => s + (Number(l.amount) || 0), 0);
+  const todayLoadsCount = todaySummary.totalLoads;
+  const todayTons = todaySummary.totalNetTon;
+  const todayAmount = todaySummary.grand;
 
   const currentTimeStr = new Date().toLocaleDateString(lang === 'gu' ? 'gu-IN' : 'en-IN', {
     weekday: 'long',
@@ -49,8 +59,8 @@ export default function Home() {
     <div>
       <div className="dash-welcome">
         <div className="welcome-info">
-          <h1>{lang === 'gu' ? B.nameGu : B.name}</h1>
-          <p>{lang === 'gu' ? B.taglineGu : B.tagline} &bull; {B.addr}</p>
+          <h1>{lang === 'gu' ? (biz?.nameGu || B.nameGu) : (biz?.name || B.name)}</h1>
+          <p>{lang === 'gu' ? (biz?.taglineGu || B.taglineGu) : (biz?.tagline || B.tagline)} &bull; {biz?.addr || biz?.address || B.addr}</p>
         </div>
         <div className="live-badge">
           <span className="online-dot" />
@@ -64,7 +74,7 @@ export default function Home() {
           <div className="stat-icon blue">🚚</div>
           <div className="stat-meta">
             <span className="stat-label">{t('loads')} ({t('today')})</span>
-            <span className="stat-value">{todayLoads.length}</span>
+            <span className="stat-value">{todayLoadsCount}</span>
           </div>
         </div>
 
@@ -136,12 +146,6 @@ export default function Home() {
           <div className="tile-label">{t('exp')}</div>
           <div className="tile-desc">{t('expSub')}</div>
         </Link>
-
-        <div className="action-tile soon">
-          <div className="tile-icon-box" style={{ color: '#94a3b8' }}>🧾</div>
-          <div className="tile-label">{t('inv')}</div>
-          <span className="badge-soon">{t('soon')}</span>
-        </div>
       </div>
 
       {/* Recent Weighbridge Loads */}

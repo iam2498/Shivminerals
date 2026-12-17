@@ -16,7 +16,7 @@ export default function Parties() {
   const initialViewMode = searchParams.get('view') === 'site' || searchParams.get('tab') === 'site' ? 'site' : 'party';
   const initialSiteId = searchParams.get('site') || '';
 
-  const { lang, t } = useI18n();
+  const { lang, t, biz } = useI18n();
   const { toast } = useToast();
 
   const [viewMode, setViewMode] = useState(initialViewMode);
@@ -27,14 +27,6 @@ export default function Parties() {
   const [statement, setStatement] = useState(null);
   const [loading, setLoading] = useState(false);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
-
-  // Business letterhead info
-  const [biz, setBiz] = useState({
-    name: 'SHIV MINERALS',
-    nameGu: 'શિવ મિનરલ્સ',
-    addr: 'Survey No 84, Devpura, Vijapur, Mahesana, Gujarat 382870',
-    tel: '9898012345',
-  });
 
   // Collapsible panels
   const [showAddParty, setShowAddParty] = useState(false);
@@ -130,20 +122,6 @@ export default function Parties() {
   };
 
   useEffect(() => {
-    // Load business settings for letterhead
-    api('settings/business')
-      .then((data) => {
-        if (data && data.name) {
-          setBiz({
-            name: data.name,
-            nameGu: data.nameGu,
-            addr: data.address,
-            tel: data.phone,
-          });
-        }
-      })
-      .catch(() => {});
-
     async function init() {
       const ps = await loadParties();
       let targetId = initialPartyId;

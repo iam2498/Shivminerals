@@ -311,97 +311,75 @@ export default function PaymentIn() {
   };
 
   return (
-    <div>
+    <div className="clean-form">
       <BackBar />
 
       <div className="panel-card">
-        <div className="panel-title">
-          <span>💰</span>
-          <span>{t('pay')} &bull; {lang === 'gu' ? 'જમા રકમ નોંધો (પાર્ટી, ટ્રક અથવા સાઇટ)' : 'Record Inward Payment (Party, Truck or Site)'}</span>
-        </div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '18px' }}>
+          <div className="panel-title" style={{ margin: 0 }}>
+            <span>{t('pay')} &bull; {lang === 'gu' ? 'જમા રકમ નોંધો (પાર્ટી, ટ્રક અથવા સાઇટ)' : 'Record Inward Payment (Party, Truck or Site)'}</span>
+          </div>
 
-        {/* Recipient Target Switcher */}
-        <div style={{ display: 'flex', gap: '8px', marginBottom: '16px', background: 'var(--bg-main)', padding: '5px', borderRadius: '10px', width: 'fit-content' }}>
-          <button
-            type="button"
-            onClick={() => setPayTargetType('party')}
-            style={{
-              padding: '6px 14px',
-              borderRadius: '7px',
-              border: 'none',
-              fontSize: '12.5px',
-              fontWeight: '700',
-              cursor: 'pointer',
-              background: payTargetType === 'party' ? 'var(--primary)' : 'transparent',
-              color: payTargetType === 'party' ? '#fff' : 'var(--text-main)',
-              transition: 'all 0.15s ease',
-            }}
-          >
-            👥 {lang === 'gu' ? 'પાર્ટી / ટ્રક માલિક' : 'Party / Truck Owner'}
-          </button>
-          <button
-            type="button"
-            onClick={() => setPayTargetType('site')}
-            style={{
-              padding: '6px 14px',
-              borderRadius: '7px',
-              border: 'none',
-              fontSize: '12.5px',
-              fontWeight: '700',
-              cursor: 'pointer',
-              background: payTargetType === 'site' ? '#0d9488' : 'transparent',
-              color: payTargetType === 'site' ? '#fff' : 'var(--text-main)',
-              transition: 'all 0.15s ease',
-            }}
-          >
-            🏗️ {lang === 'gu' ? 'સાઇટ (ડિલિવરી સ્થળ)' : 'Site (Delivery Location)'}
-          </button>
+          {/* Recipient Target Switcher */}
+          <div className="clean-tabs" role="tablist" aria-label="Payment Target">
+            <button
+              type="button"
+              className={`clean-tab-btn ${payTargetType === 'party' ? 'active' : ''}`}
+              onClick={() => setPayTargetType('party')}
+            >
+              {lang === 'gu' ? 'પાર્ટી / ટ્રક માલિક' : 'Party / Truck Owner'}
+            </button>
+            <button
+              type="button"
+              className={`clean-tab-btn ${payTargetType === 'site' ? 'active' : ''}`}
+              onClick={() => setPayTargetType('site')}
+            >
+              {lang === 'gu' ? 'સાઇટ (ડિલિવરી સ્થળ)' : 'Site (Delivery Location)'}
+            </button>
+          </div>
         </div>
 
         <form onSubmit={handleSubmit}>
           <div className="form-grid">
             {/* Date & Time */}
             <div className="form-group">
-              <label className="form-label" htmlFor="pay-date">{t('dateTime')}</label>
-              <div className="input-wrap">
-                <span className="input-icon">📅</span>
-                <input
-                  id="pay-date"
-                  type="datetime-local"
-                  value={date}
-                  onChange={(e) => setDate(e.target.value)}
-                  required
-                />
-              </div>
+              <label className="form-label" htmlFor="pay-date">
+                <span>{t('dateTime')}</span>
+                <span className="label-hint">{lang === 'gu' ? 'આપમેળે ભરેલ' : 'Auto-filled'}</span>
+              </label>
+              <input
+                id="pay-date"
+                type="datetime-local"
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+                required
+              />
             </div>
 
             {payTargetType === 'site' ? (
               /* Site Select */
               <div className="form-group" style={{ gridColumn: 'span 2' }}>
                 <label className="form-label" htmlFor="pay-site">
-                  <span>🏗️ {t('selectSite')} *</span>
+                  <span>{t('selectSite')} <span style={{ color: 'var(--danger)' }}>*</span></span>
                   {siteId && (
                     <span className="label-hint" style={{ color: 'var(--danger)', fontWeight: '700' }}>
                       {t('due')}: ₹{formatAccountingNumber(sites.find((s) => s._id === siteId)?.remainingOutstanding || 0)}
                     </span>
                   )}
                 </label>
-                <div className="input-wrap">
-                  <span className="input-icon">📍</span>
-                  <select
-                    id="pay-site"
-                    value={siteId}
-                    onChange={(e) => setSiteId(e.target.value)}
-                    required
-                  >
-                    <option value="">-- {t('selectSite')} --</option>
-                    {sites.map((s) => (
-                      <option key={s._id} value={s._id}>
-                        {s.name} {s.remainingOutstanding > 0 ? `(Pending: ₹${formatAccountingNumber(s.remainingOutstanding)})` : ''}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                <select
+                  id="pay-site"
+                  value={siteId}
+                  onChange={(e) => setSiteId(e.target.value)}
+                  required
+                >
+                  <option value="">-- {t('selectSite')} --</option>
+                  {sites.map((s) => (
+                    <option key={s._id} value={s._id}>
+                      {s.name} {s.remainingOutstanding > 0 ? `(Pending: ₹${formatAccountingNumber(s.remainingOutstanding)})` : ''}
+                    </option>
+                  ))}
+                </select>
               </div>
             ) : (
               <>
@@ -410,30 +388,28 @@ export default function PaymentIn() {
               <label className="form-label" htmlFor="pay-veh">
                 <span>{t('veh')} {lang === 'gu' ? '(ટ્રક)' : ''}</span>
                 <span className="label-hint">
-                  {lang === 'gu' ? 'વ્યક્તિગત અથવા પાર્ટી ટ્રક' : 'Optional / Individual Truck'}
+                  {lang === 'gu' ? 'વૈકલ્પિક' : 'Optional'}
                 </span>
               </label>
-              <div className="input-wrap">
-                <span className="input-icon">🚛</span>
-                <input
-                  id="pay-veh"
-                  list="pay-veh-datalist"
-                  type="text"
-                  placeholder={t('vehPlaceholder')}
-                  value={vehicleNo}
-                  onChange={(e) => handleVehicleChange(e.target.value)}
-                  autoComplete="off"
-                />
-                <datalist id="pay-veh-datalist">
-                  {knownVehicles.map((kv) => (
-                    <option
-                      key={kv.veh}
-                      value={kv.veh}
-                      label={kv.partyName ? `${kv.veh} (${kv.partyName})` : `${kv.veh} (Individual)`}
-                    />
-                  ))}
-                </datalist>
-              </div>
+              <input
+                id="pay-veh"
+                list="pay-veh-datalist"
+                type="text"
+                placeholder={t('vehPlaceholder')}
+                value={vehicleNo}
+                onChange={(e) => handleVehicleChange(e.target.value)}
+                autoComplete="off"
+                style={{ textTransform: 'uppercase' }}
+              />
+              <datalist id="pay-veh-datalist">
+                {knownVehicles.map((kv) => (
+                  <option
+                    key={kv.veh}
+                    value={kv.veh}
+                    label={kv.partyName ? `${kv.veh} (${kv.partyName})` : `${kv.veh} (Individual)`}
+                  />
+                ))}
+              </datalist>
             </div>
 
             {/* Party Select */}
@@ -448,25 +424,22 @@ export default function PaymentIn() {
                     : (lang === 'gu' ? 'પાર્ટી પસંદ કરો *' : 'Select Party *')}
                 </span>
               </label>
-              <div className="input-wrap">
-                <span className="input-icon">👥</span>
-                <select
-                  id="pay-party"
-                  value={partyId}
-                  onChange={(e) => setPartyId(e.target.value)}
-                >
-                  <option value="">
-                    {vehicleNo.trim() && !matchedParty
-                      ? (lang === 'gu' ? '-- પાર્ટી વિના (સીધા વાહન ખાતે જમા) --' : '-- No Party (Direct Individual Truck Payment) --')
-                      : `-- ${t('pick')} --`}
+              <select
+                id="pay-party"
+                value={partyId}
+                onChange={(e) => setPartyId(e.target.value)}
+              >
+                <option value="">
+                  {vehicleNo.trim() && !matchedParty
+                    ? (lang === 'gu' ? '-- પાર્ટી વિના (સીધા વાહન ખાતે જમા) --' : '-- No Party (Direct Individual Truck Payment) --')
+                    : `-- ${t('pick')} --`}
+                </option>
+                {parties.map((p) => (
+                  <option key={p._id} value={p._id}>
+                    {p.name} {p.phone ? `(${p.phone})` : ''}
                   </option>
-                  {parties.map((p) => (
-                    <option key={p._id} value={p._id}>
-                      {p.name} {p.phone ? `(${p.phone})` : ''}
-                    </option>
-                  ))}
-                </select>
-              </div>
+                ))}
+              </select>
 
               {/* Show party's assigned trucks for quick selection */}
               {selectedParty && selectedParty.vehicles && selectedParty.vehicles.length > 0 && (
@@ -946,62 +919,55 @@ export default function PaymentIn() {
             {/* Amount */}
             <div className="form-group full">
               <label className="form-label" htmlFor="pay-amount">
-                <span>{t('amt')} *</span>
+                <span>{t('amt')} <span style={{ color: 'var(--danger)' }}>*</span></span>
                 <span className="label-hint">Received Amount (₹)</span>
               </label>
-              <div className="input-wrap">
-                <span className="input-icon">₹</span>
-                <input
-                  id="pay-amount"
-                  type="number"
-                  step="any"
-                  placeholder="0.00"
-                  inputMode="decimal"
-                  value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
-                  required
-                  style={{ fontSize: '18px', fontWeight: '700' }}
-                />
-              </div>
+              <input
+                id="pay-amount"
+                type="number"
+                step="any"
+                placeholder="0.00"
+                inputMode="decimal"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                required
+                style={{ fontSize: '18px', fontWeight: '700' }}
+              />
             </div>
 
             {/* Payment Mode */}
             <div className="form-group">
               <label className="form-label" htmlFor="pay-mode">{t('mode')}</label>
-              <div className="input-wrap">
-                <span className="input-icon">💳</span>
-                <select
-                  id="pay-mode"
-                  value={mode}
-                  onChange={(e) => setMode(e.target.value)}
-                >
-                  <option value="Cash">{t('cash')}</option>
-                  <option value="Bank">{t('bank')}</option>
-                  <option value="UPI">{t('upi')}</option>
-                  <option value="Cheque">{t('chq')}</option>
-                </select>
-              </div>
+              <select
+                id="pay-mode"
+                value={mode}
+                onChange={(e) => setMode(e.target.value)}
+              >
+                <option value="Cash">{t('cash')}</option>
+                <option value="Bank">{t('bank')}</option>
+                <option value="UPI">{t('upi')}</option>
+                <option value="Cheque">{t('chq')}</option>
+              </select>
             </div>
 
             {/* Notes */}
             <div className="form-group">
-              <label className="form-label" htmlFor="pay-notes">{t('notes')}</label>
-              <div className="input-wrap">
-                <span className="input-icon">📝</span>
-                <input
-                  id="pay-notes"
-                  type="text"
-                  placeholder="Txn ID / Bank name / Notes"
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                />
-              </div>
+              <label className="form-label" htmlFor="pay-notes">
+                <span>{t('notes')}</span>
+                <span className="label-hint">{lang === 'gu' ? 'વૈકલ્પિક' : 'Optional'}</span>
+              </label>
+              <input
+                id="pay-notes"
+                type="text"
+                placeholder="Txn ID / Bank name / Notes"
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+              />
             </div>
           </div>
 
           <div style={{ marginTop: '18px' }}>
             <button type="submit" className="btn-primary" disabled={saving}>
-              <span>💾</span>
               <span>{saving ? t('saving') : t('save')}</span>
             </button>
           </div>
