@@ -33,7 +33,8 @@ async def get_statement(
 ):
     try:
         db = get_db()
-        f_dt, t_dt = parse_date_range(from_date, to_date)
+        has_range = bool((from_date and from_date.strip()) or (to_date and to_date.strip()))
+        f_dt, t_dt = parse_date_range(from_date, to_date) if has_range else (None, None)
 
         try:
             p_oid = ObjectId(party)
@@ -61,35 +62,6 @@ async def get_statement(
                 load_conditions.append({"vehicleNo": {"$regex": f"^{re.escape(v)}$", "$options": "i"}})
         load_filter = {"$or": load_conditions}
 
-        # Calculate pre-period opening balance
-        # 1. Pre-period loads amount and paid (cash + online/upi)
-        pre_loads_pipeline = [
-            {"$match": {"$and": [load_filter, {"date": {"$lt": f_dt}}]}},
-            {
-                "$group": {
-                    "_id": None,
-                    "amt": {"$sum": "$amount"},
-                    "paid": {
-                        "$sum": {
-                            "$ifNull": [
-                                "$paidAmount",
-                                {
-                                    "$add": [
-                                        {"$ifNull": ["$cash", 0.0]},
-                                        {"$ifNull": ["$online", {"$ifNull": ["$upi", 0.0]}]}
-                                    ]
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        ]
-        pre_loads_res = await db.loads.aggregate(pre_loads_pipeline).to_list(length=1)
-        pre_loads_amt = pre_loads_res[0].get("amt", 0.0) if pre_loads_res else 0.0
-        pre_loads_paid = pre_loads_res[0].get("paid", 0.0) if pre_loads_res else 0.0
-
-        # 2. Pre-period payments amount
         pre_pay_conditions = [{"party": party_filter}]
         if p_vehicles:
             pre_pay_conditions.append({"vehicle": {"$in": p_vehicles}})
@@ -99,20 +71,52 @@ async def get_statement(
                 pre_pay_conditions.append({"vehicleNo": {"$regex": f"^{re.escape(v)}$", "$options": "i"}})
         pre_pay_filter = {"$or": pre_pay_conditions}
 
-        pre_pay_pipeline = [
-            {"$match": {"$and": [pre_pay_filter, {"date": {"$lt": f_dt}}]}},
-            {"$group": {"_id": None, "t": {"$sum": "$amount"}}}
-        ]
-        pre_pay_res = await db.payments.aggregate(pre_pay_pipeline).to_list(length=1)
-        pre_pay_amt = pre_pay_res[0].get("t", 0.0) if pre_pay_res else 0.0
+        if f_dt is not None:
+            # Calculate pre-period opening balance
+            pre_loads_pipeline = [
+                {"$match": {"$and": [load_filter, {"date": {"$lt": f_dt}}]}},
+                {
+                    "$group": {
+                        "_id": None,
+                        "amt": {"$sum": "$amount"},
+                        "paid": {
+                            "$sum": {
+                                "$ifNull": [
+                                    "$paidAmount",
+                                    {
+                                        "$add": [
+                                            {"$ifNull": ["$cash", 0.0]},
+                                            {"$ifNull": ["$online", {"$ifNull": ["$upi", 0.0]}]}
+                                        ]
+                                    }
+                                ]
+                            }
+                        }
+                    }
+                }
+            ]
+            pre_loads_res = await db.loads.aggregate(pre_loads_pipeline).to_list(length=1)
+            pre_loads_amt = pre_loads_res[0].get("amt", 0.0) if pre_loads_res else 0.0
+            pre_loads_paid = pre_loads_res[0].get("paid", 0.0) if pre_loads_res else 0.0
+
+            pre_pay_pipeline = [
+                {"$match": {"$and": [pre_pay_filter, {"date": {"$lt": f_dt}}]}},
+                {"$group": {"_id": None, "t": {"$sum": "$amount"}}}
+            ]
+            pre_pay_res = await db.payments.aggregate(pre_pay_pipeline).to_list(length=1)
+            pre_pay_amt = pre_pay_res[0].get("t", 0.0) if pre_pay_res else 0.0
+        else:
+            pre_loads_amt = 0.0
+            pre_loads_paid = 0.0
+            pre_pay_amt = 0.0
 
         opening_balance = float(p.get("openingBalance") or 0.0)
         opening = opening_balance + pre_loads_amt - pre_loads_paid - pre_pay_amt
 
-        # In-range items
-        q = {"$and": [load_filter, {"date": {"$gte": f_dt, "$lte": t_dt}}]}
+        # In-range items (or all-time when f_dt/t_dt are None)
+        q = {"$and": [load_filter, {"date": {"$gte": f_dt, "$lte": t_dt}}]} if (f_dt and t_dt) else load_filter
         loads_in_range = await db.loads.find(q).to_list(length=None)
-        q_pay = {"$and": [pre_pay_filter, {"date": {"$gte": f_dt, "$lte": t_dt}}]}
+        q_pay = {"$and": [pre_pay_filter, {"date": {"$gte": f_dt, "$lte": t_dt}}]} if (f_dt and t_dt) else pre_pay_filter
         pays_in_range = await db.payments.find(q_pay).to_list(length=None)
 
         rows = []
@@ -235,7 +239,8 @@ async def get_emp_statement(
 ):
     try:
         db = get_db()
-        f_dt, t_dt = parse_date_range(from_date, to_date)
+        has_range = bool((from_date and from_date.strip()) or (to_date and to_date.strip()))
+        f_dt, t_dt = parse_date_range(from_date, to_date) if has_range else (None, None)
 
         try:
             e_oid = ObjectId(employee)
@@ -250,19 +255,6 @@ async def get_emp_statement(
         emp_name = e.get("name", "").strip()
         emp_filter = {"$in": [eid, str(eid)]}
 
-        # Calculate pre-period opening balance from empentries
-        pre_pipeline = [
-            {"$match": {"employee": emp_filter, "date": {"$lt": f_dt}}},
-            {"$group": {"_id": "$type", "s": {"$sum": "$amount"}}}
-        ]
-        pre_res = await db.empentries.aggregate(pre_pipeline).to_list(length=None)
-
-        def pre_sum(k: str) -> float:
-            for x in pre_res:
-                if x["_id"] == k:
-                    return float(x.get("s") or 0.0)
-            return 0.0
-
         name_cond = {"$regex": f"^{re.escape(emp_name)}$", "$options": "i"}
         exp_match_or = [
             {"name": name_cond},
@@ -271,30 +263,44 @@ async def get_emp_statement(
             {"employee": str(eid)}
         ]
 
-        # Pre-period expenses: Always query so Salary Advances (udhaar) are included in opening balance;
-        # general operating expenses are included only if include_expenses=True
-        pre_exps = await db.expenses.find({
-            "date": {"$lt": f_dt},
-            "$or": exp_match_or
-        }).to_list(length=None)
+        if f_dt is not None:
+            # Calculate pre-period opening balance from empentries
+            pre_pipeline = [
+                {"$match": {"employee": emp_filter, "date": {"$lt": f_dt}}},
+                {"$group": {"_id": "$type", "s": {"$sum": "$amount"}}}
+            ]
+            pre_res = await db.empentries.aggregate(pre_pipeline).to_list(length=None)
 
-        pre_exp_sum = 0.0
-        pre_adv_sum = 0.0
-        for x in pre_exps:
-            amt = float(x.get("amount") or 0.0)
-            cat = (x.get("category") or "").strip()
-            if is_salary_advance_cat(cat):
-                pre_adv_sum += amt
-            elif include_expenses:
-                pre_exp_sum += amt
+            def pre_sum(k: str) -> float:
+                for x in pre_res:
+                    if x["_id"] == k:
+                        return float(x.get("s") or 0.0)
+                return 0.0
 
-        opening = pre_sum("earned") - pre_sum("paid") - (pre_sum("advance") + pre_adv_sum) - pre_exp_sum
+            pre_exps = await db.expenses.find({
+                "date": {"$lt": f_dt},
+                "$or": exp_match_or
+            }).to_list(length=None)
 
-        # In-period empentries
-        raw_entries = await db.empentries.find({
-            "employee": emp_filter,
-            "date": {"$gte": f_dt, "$lte": t_dt}
-        }).to_list(length=None)
+            pre_exp_sum = 0.0
+            pre_adv_sum = 0.0
+            for x in pre_exps:
+                amt = float(x.get("amount") or 0.0)
+                cat = (x.get("category") or "").strip()
+                if is_salary_advance_cat(cat):
+                    pre_adv_sum += amt
+                elif include_expenses:
+                    pre_exp_sum += amt
+
+            opening = pre_sum("earned") - pre_sum("paid") - (pre_sum("advance") + pre_adv_sum) - pre_exp_sum
+        else:
+            opening = 0.0
+
+        # In-period empentries (or all-time)
+        emp_q = {"employee": emp_filter}
+        if f_dt and t_dt:
+            emp_q["date"] = {"$gte": f_dt, "$lte": t_dt}
+        raw_entries = await db.empentries.find(emp_q).to_list(length=None)
 
         formatted_items = []
         for it in raw_entries:
@@ -317,10 +323,10 @@ async def get_emp_statement(
 
         # In-period expenses: Always query so Salary Advances are ALWAYS included as type='advance'
         # General non-advance expenses are included only if include_expenses=True
-        in_exps = await db.expenses.find({
-            "date": {"$gte": f_dt, "$lte": t_dt},
-            "$or": exp_match_or
-        }).to_list(length=None)
+        exp_in_q = {"$or": exp_match_or}
+        if f_dt and t_dt:
+            exp_in_q["date"] = {"$gte": f_dt, "$lte": t_dt}
+        in_exps = await db.expenses.find(exp_in_q).to_list(length=None)
 
         expenses_total = 0.0
         for exp in in_exps:
@@ -460,7 +466,10 @@ async def get_vehicle_report(
 ):
     try:
         db = get_db()
-        f_dt, t_dt = parse_date_range(from_date, to_date)
+        if not (from_date and from_date.strip()) and not (to_date and to_date.strip()):
+            f_dt, t_dt = None, None
+        else:
+            f_dt, t_dt = parse_date_range(from_date, to_date)
         v_upper = vehicle.upper().strip()
         clean_chars = re.sub(r'[^A-Za-z0-9]', '', v_upper)
         if clean_chars:
@@ -746,8 +755,12 @@ async def get_daywise(
 ):
     try:
         db = get_db()
-        f_dt, t_dt = parse_date_range(from_date, to_date)
-        q = {"date": {"$gte": f_dt, "$lte": t_dt}}
+        has_range = bool((from_date and from_date.strip()) or (to_date and to_date.strip()))
+        if has_range:
+            f_dt, t_dt = parse_date_range(from_date, to_date)
+            q = {"date": {"$gte": f_dt, "$lte": t_dt}}
+        else:
+            q = {}
 
         loads = await db.loads.find(q).to_list(length=None)
         exps = await db.expenses.find(q).to_list(length=None)

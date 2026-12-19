@@ -3,7 +3,7 @@ import { useParams, useSearchParams, Link } from 'react-router-dom';
 import { useI18n } from '../i18n';
 import { useToast } from '../components/Toast';
 import { api, post, del, getPdfBlob } from '../api';
-import { cur, dateOnly, monthStart, today, now, formatAccountingNumber } from '../utils';
+import { cur, dateOnly, formatDMY, monthStart, today, now, formatAccountingNumber } from '../utils';
 import PrintHead from '../components/PrintHead';
 import DatePresets from '../components/DatePresets';
 
@@ -603,7 +603,7 @@ export default function Employees() {
                     fontWeight: '600',
                   }}
                 >
-                  {dateOnly(fromDate)} &rarr; {dateOnly(toDate)}
+                  {fromDate || toDate ? <>{dateOnly(fromDate)} &rarr; {dateOnly(toDate)}</> : (lang === 'gu' ? 'બધો રેકોર્ડ' : 'All Time')}
                 </span>
                 <span
                   style={{
@@ -696,15 +696,7 @@ export default function Employees() {
                 <div className="a4-meta-row">
                   <span className="a4-meta-lbl">Phone</span>
                   <span className="a4-meta-colon">:</span>
-                  <span className="a4-meta-val">
-                    {statement.employee?.phone || '-'}
-                    {statement.employee?.phone && (
-                      <span className="noprint" style={{ marginLeft: '8px' }}>
-                        <a href={`tel:${statement.employee.phone}`} className="action-icon-btn" title="Call" style={{ marginRight: '4px' }}>📞</a>
-                        <a href={`https://wa.me/91${statement.employee.phone}`} target="_blank" rel="noreferrer" className="action-icon-btn" title="WhatsApp">💬</a>
-                      </span>
-                    )}
-                  </span>
+                  <span className="a4-meta-val">{statement.employee?.phone || '-'}</span>
                 </div>
                 <div className="a4-meta-row">
                   <span className="a4-meta-lbl">Address</span>
@@ -715,7 +707,7 @@ export default function Employees() {
                   <span className="a4-meta-lbl">Period</span>
                   <span className="a4-meta-colon">:</span>
                   <span className="a4-meta-val">
-                    {dateOnly(fromDate)} {lang === 'gu' ? 'થી' : 'to'} {dateOnly(toDate)}
+                    {fromDate || toDate ? <>{formatDMY(fromDate)} {lang === 'gu' ? 'થી' : 'to'} {formatDMY(toDate)}</> : (lang === 'gu' ? 'બધો રેકોર્ડ (All Time)' : 'All Time')}
                   </span>
                 </div>
               </div>
@@ -735,7 +727,7 @@ export default function Employees() {
                   ₹ {formatAccountingNumber(statement.opening)}
                 </div>
                 <div style={{ fontSize: '10.5px', color: '#94a3b8', marginTop: '1px' }}>
-                  {lang === 'gu' ? `(${dateOnly(fromDate)} પહેલાં)` : `(Before ${dateOnly(fromDate)})`}
+                  {fromDate ? (lang === 'gu' ? `(${formatDMY(fromDate)} પહેલાં)` : `(Before ${formatDMY(fromDate)})`) : (lang === 'gu' ? '(શરૂઆતથી)' : '(From Beginning)')}
                 </div>
               </div>
             </div>
@@ -750,7 +742,6 @@ export default function Employees() {
                   <th style={{ width: '13%', textAlign: 'right' }}>{lang === 'gu' ? 'જમા (Credit)' : 'Credit (₹)'}</th>
                   <th style={{ width: '13%', textAlign: 'right' }}>{lang === 'gu' ? 'ઉધાર (Debit)' : 'Debit (₹)'}</th>
                   <th style={{ width: '14%', textAlign: 'right' }}>{lang === 'gu' ? 'બાકી બેલેન્સ' : 'Balance (₹)'}</th>
-                  <th className="noprint" style={{ width: '28px', textAlign: 'center' }}>✕</th>
                 </tr>
               </thead>
               <tbody>
@@ -768,119 +759,47 @@ export default function Employees() {
 
                       return (
                         <tr key={i._id}>
-                          <td className="a4-col-date">{dateOnly(i.date)}</td>
+                          <td className="a4-col-date">{formatDMY(i.date)}</td>
                           <td className="a4-col-notes">
                             {i.isExpense ? (
                               <span>
-                                <b style={{ color: '#b91c1c' }}>{i.category}</b>
+                                <span>{i.category}</span>
                                 {i.notes && <span style={{ color: '#475569', marginLeft: '6px' }}>({i.notes})</span>}
                               </span>
                             ) : i.type === 'earned' ? (
                               <span>
-                                <b style={{ color: '#15803d' }}>{lang === 'gu' ? 'પગાર જમા' : 'Salary Earned'}</b>
+                                <span>{lang === 'gu' ? 'પગાર જમા' : 'Salary Earned'}</span>
                                 {i.notes && <span style={{ color: '#475569', marginLeft: '6px' }}>({i.notes})</span>}
                               </span>
                             ) : i.type === 'paid' ? (
                               <span>
-                                <b style={{ color: '#0284c7' }}>{lang === 'gu' ? 'પગાર ચુકવણી' : 'Salary Paid'}</b>
+                                <span>{lang === 'gu' ? 'પગાર ચુકવણી' : 'Salary Paid'}</span>
                                 {i.notes && <span style={{ color: '#475569', marginLeft: '6px' }}>({i.notes})</span>}
                               </span>
                             ) : (
                               <span>
-                                <b style={{ color: '#d97706' }}>{lang === 'gu' ? 'ઉપાડ / એડવાન્સ' : 'Advance / Udhaar'}</b>
+                                <span>{lang === 'gu' ? 'ઉપાડ / એડવાન્સ' : 'Advance / Udhaar'}</span>
                                 {i.notes && <span style={{ color: '#475569', marginLeft: '6px' }}>({i.notes})</span>}
                               </span>
                             )}
                           </td>
-                          <td>
-                            {i.isExpense ? (
-                              <span
-                                style={{
-                                  background: '#ffe4e6',
-                                  color: '#be123c',
-                                  padding: '2px 6px',
-                                  borderRadius: '4px',
-                                  fontSize: '11px',
-                                  fontWeight: '700',
-                                }}
-                              >
-                                {lang === 'gu' ? 'ખર્ચ' : 'Expense'}
-                              </span>
-                            ) : i.type === 'earned' ? (
-                              <span
-                                style={{
-                                  background: '#dcfce7',
-                                  color: '#15803d',
-                                  padding: '2px 6px',
-                                  borderRadius: '4px',
-                                  fontSize: '11px',
-                                  fontWeight: '700',
-                                }}
-                              >
-                                {lang === 'gu' ? 'પગાર' : 'Salary'}
-                              </span>
-                            ) : i.type === 'paid' ? (
-                              <span
-                                style={{
-                                  background: '#e0f2fe',
-                                  color: '#0369a1',
-                                  padding: '2px 6px',
-                                  borderRadius: '4px',
-                                  fontSize: '11px',
-                                  fontWeight: '700',
-                                }}
-                              >
-                                {lang === 'gu' ? 'ચુકવણી' : 'Payment'}
-                              </span>
-                            ) : (
-                              <span
-                                style={{
-                                  background: '#fef3c7',
-                                  color: '#b45309',
-                                  padding: '2px 6px',
-                                  borderRadius: '4px',
-                                  fontSize: '11px',
-                                  fontWeight: '700',
-                                }}
-                              >
-                                {lang === 'gu' ? 'ઉપાડ' : 'Advance'}
-                              </span>
-                            )}
+                          <td className="a4-col-cat">
+                            {i.isExpense
+                              ? (lang === 'gu' ? 'ખર્ચ' : 'Expense')
+                              : i.type === 'earned'
+                              ? (lang === 'gu' ? 'પગાર' : 'Salary')
+                              : i.type === 'paid'
+                              ? (lang === 'gu' ? 'ચુકવણી' : 'Payment')
+                              : (lang === 'gu' ? 'ઉપાડ' : 'Advance')}
                           </td>
-                          <td className="a4-col-debit" style={{ color: isEarned ? '#15803d' : 'inherit', fontWeight: isEarned ? '700' : 'normal' }}>
+                          <td className="a4-col-debit">
                             {isEarned ? formatAccountingNumber(amt) : '-'}
                           </td>
-                          <td className="a4-col-debit" style={{ color: !isEarned ? '#b91c1c' : 'inherit', fontWeight: !isEarned ? '700' : 'normal' }}>
+                          <td className="a4-col-debit">
                             {!isEarned ? formatAccountingNumber(amt) : '-'}
                           </td>
-                          <td
-                            className="a4-col-debit"
-                            style={{
-                              fontWeight: '700',
-                              color: runningBal > 0 ? '#b91c1c' : '#15803d',
-                            }}
-                          >
+                          <td className="a4-col-debit" style={{ fontWeight: '700' }}>
                             {formatAccountingNumber(runningBal)}
-                          </td>
-                          <td className="noprint" style={{ textAlign: 'center' }}>
-                            {!i.isExpense ? (
-                              <button
-                                type="button"
-                                className="btn-del"
-                                title={t('del')}
-                                onClick={() => handleDeleteEntry(i)}
-                              >
-                                ✕
-                              </button>
-                            ) : (
-                              <Link
-                                to={`/exp?staff=${encodeURIComponent(statement.employee?.name || '')}`}
-                                title={lang === 'gu' ? 'ખર્ચ મોડ્યુલ જુઓ' : 'View in Expense Module'}
-                                style={{ textDecoration: 'none', fontSize: '11px', color: 'var(--primary)', fontWeight: '600' }}
-                              >
-                                View
-                              </Link>
-                            )}
                           </td>
                         </tr>
                       );
@@ -888,7 +807,7 @@ export default function Employees() {
                   })()
                 ) : (
                   <tr>
-                    <td colSpan="7" className="a4-empty-cell">
+                    <td colSpan="6" className="a4-empty-cell">
                       {t('none')}
                     </td>
                   </tr>
@@ -908,7 +827,6 @@ export default function Employees() {
                   <td className="a4-total-amount" style={{ color: statement.pending > 0 ? '#b91c1c' : '#15803d' }}>
                     ₹ {formatAccountingNumber(statement.pending)}
                   </td>
-                  <td className="noprint" />
                 </tr>
               </tfoot>
             </table>

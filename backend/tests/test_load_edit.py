@@ -55,3 +55,17 @@ async def test_edit_truck_load(client, mock_db):
     assert updated["remaining"] == 0.0
     assert updated["paidAmount"] == 13000.0
     assert updated["notes"] == "Corrected entry"
+
+    # Test /api/loads/history search & date filter
+    hist_res = await client.get("/api/loads/history?search=GJ31T0741&from=2026-12-13&to=2026-12-13")
+    assert hist_res.status_code == 200
+    hist_data = hist_res.json()
+    assert hist_data["total"] == 1
+    assert hist_data["items"][0]["vehicleNo"] == "GJ31T0741"
+
+    # Test /api/loads/history/pdf
+    pdf_res = await client.get("/api/loads/history/pdf?search=GJ31T0741&from=2026-12-13&to=2026-12-13")
+    assert pdf_res.status_code == 200
+    assert pdf_res.headers["content-type"] == "application/pdf"
+    assert pdf_res.content.startswith(b"%PDF")
+    assert len(pdf_res.content) > 1000

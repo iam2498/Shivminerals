@@ -150,7 +150,7 @@ export default function DaywiseReport() {
             <div>
               <h2 style={{ fontSize: '22px', fontWeight: '800' }}>{t('dayr')}</h2>
               <p style={{ color: 'var(--text-muted)', fontSize: '13.5px', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                <span>{dateOnly(fromDate)} &rarr; {dateOnly(toDate)}</span>
+                <span>{fromDate || toDate ? <>{dateOnly(fromDate)} &rarr; {dateOnly(toDate)}</> : (lang === 'gu' ? 'બધો રેકોર્ડ (All Time)' : 'All Time')}</span>
                 {report?.siteLoads > 0 && (
                   <span style={{ fontSize: '12px', background: '#e0f2fe', color: '#0369a1', padding: '1px 8px', borderRadius: '10px', fontWeight: '700' }}>
                     {report.normalLoads} Normal • {report.siteLoads} Site

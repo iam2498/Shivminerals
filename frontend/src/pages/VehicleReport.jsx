@@ -6,51 +6,78 @@ import { n, cur, dateOnly, formatAccountingNumber, monthStart, today } from '../
 import BackBar from '../components/BackBar';
 import DatePresets from '../components/DatePresets';
 
+import './TruckLoad.css';
+
 export default function VehicleReport() {
-  const { lang, t } = useI18n();
+  const { lang, t, biz } = useI18n();
   const { toast } = useToast();
 
   const [vehicleList, setVehicleList] = useState([]);
+  const [parties, setParties] = useState([]);
   const [vehicleNo, setVehicleNo] = useState('');
+  const [showVehSuggestions, setShowVehSuggestions] = useState(false);
+  const [vehActiveIdx, setVehActiveIdx] = useState(-1);
   const [fromDate, setFromDate] = useState(monthStart());
   const [toDate, setToDate] = useState(today());
   const [report, setReport] = useState(null);
   const [loading, setLoading] = useState(false);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
 
-  // Business letterhead info
-  const [biz, setBiz] = useState({
-    name: 'SHIV MINERALS',
-    nameGu: 'શિવ મિનરલ્સ',
-    addr: 'Survey No 84, Devpura, Vijapur, Mahesana, Gujarat 382870',
-    tel: '9898012345',
-  });
+  const cleanPlate = (plate) => String(plate || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 
   useEffect(() => {
-    // Load business settings for letterhead
-    api('settings/business')
-      .then((data) => {
-        if (data && data.name) {
-          setBiz({
-            name: data.name,
-            nameGu: data.nameGu,
-            addr: data.address,
-            tel: data.phone,
-          });
-        }
-      })
-      .catch(() => {});
-
-    async function fetchVehicles() {
+    async function fetchInit() {
       try {
-        const vl = await api('vehicles');
+        const [vl, ps] = await Promise.all([
+          api('vehicles').catch(() => []),
+          api('parties').catch(() => []),
+        ]);
         setVehicleList(vl || []);
+        setParties(ps || []);
       } catch (err) {
         console.error(err);
       }
     }
-    fetchVehicles();
+    fetchInit();
   }, []);
+
+  // Build known vehicles with party names for smart autocomplete
+  const knownVehicles = React.useMemo(() => {
+    const list = [];
+    const seen = new Set();
+    parties.forEach((p) => {
+      (p.vehicles || p.trucks || []).forEach((tr) => {
+        const upper = String(tr).trim().toUpperCase();
+        const cleaned = cleanPlate(upper);
+        if (cleaned && !seen.has(cleaned)) {
+          seen.add(cleaned);
+          list.push({ veh: upper, clean: cleaned, partyName: p.name });
+        }
+      });
+    });
+    vehicleList.forEach((v) => {
+      const upper = String(v || '').trim().toUpperCase();
+      const cleaned = cleanPlate(upper);
+      if (cleaned && !seen.has(cleaned)) {
+        seen.add(cleaned);
+        list.push({ veh: upper, clean: cleaned, partyName: '' });
+      }
+    });
+    return list;
+  }, [parties, vehicleList]);
+
+  const vehQueryClean = cleanPlate(vehicleNo);
+  const vehSuggestions = React.useMemo(() => {
+    if (!vehQueryClean) return knownVehicles.slice(0, 10);
+    const matches = knownVehicles.filter((kv) => kv.clean.includes(vehQueryClean));
+    matches.sort((a, b) => {
+      const aScore = a.clean.startsWith(vehQueryClean) ? 0 : a.clean.endsWith(vehQueryClean) ? 1 : 2;
+      const bScore = b.clean.startsWith(vehQueryClean) ? 0 : b.clean.endsWith(vehQueryClean) ? 1 : 2;
+      if (aScore !== bScore) return aScore - bScore;
+      return a.veh.localeCompare(b.veh);
+    });
+    return matches.slice(0, 10);
+  }, [knownVehicles, vehQueryClean]);
 
   const loadReport = async (v = vehicleNo, fr = fromDate, to = toDate) => {
     if (!v.trim()) {
@@ -131,7 +158,7 @@ export default function VehicleReport() {
   };
 
   return (
-    <div>
+    <div className="clean-form">
       <BackBar to="/rep" label="← Back to Reports" />
 
       {/* Filter Card */}
@@ -142,52 +169,106 @@ export default function VehicleReport() {
 
         <div className="form-grid">
           <div className="form-group">
-            <label className="form-label" htmlFor="veh-input">{t('veh')} *</label>
-            <div className="input-wrap">
+            <label className="form-label" htmlFor="veh-input">
+              <span>{t('veh')} <span style={{ color: 'var(--danger)' }}>*</span></span>
+              <span className="label-hint">{lang === 'gu' ? 'શોધવા ટાઈપ કરો' : 'Type to search'}</span>
+            </label>
+            <div className="tl-veh-wrap">
               <input
                 id="veh-input"
-                list="veh-list"
                 type="text"
+                autoComplete="off"
                 placeholder={t('searchVeh')}
                 value={vehicleNo}
-                onChange={(e) => setVehicleNo(e.target.value.toUpperCase())}
+                style={{ fontFamily: 'var(--font-mono)', fontWeight: '700', letterSpacing: '0.06em', textTransform: 'uppercase' }}
+                onFocus={() => setShowVehSuggestions(true)}
+                onBlur={() => {
+                  setTimeout(() => {
+                    setShowVehSuggestions(false);
+                    setVehActiveIdx(-1);
+                  }, 150);
+                }}
+                onChange={(e) => {
+                  setVehicleNo(e.target.value.toUpperCase());
+                  setShowVehSuggestions(true);
+                  setVehActiveIdx(-1);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'ArrowDown' && showVehSuggestions && vehSuggestions.length > 0) {
+                    e.preventDefault();
+                    setVehActiveIdx((prev) => (prev + 1) % vehSuggestions.length);
+                  } else if (e.key === 'ArrowUp' && showVehSuggestions && vehSuggestions.length > 0) {
+                    e.preventDefault();
+                    setVehActiveIdx((prev) => (prev <= 0 ? vehSuggestions.length - 1 : prev - 1));
+                  } else if (e.key === 'Enter') {
+                    e.preventDefault();
+                    if (showVehSuggestions && vehActiveIdx >= 0 && vehSuggestions[vehActiveIdx]) {
+                      const picked = vehSuggestions[vehActiveIdx].veh;
+                      setVehicleNo(picked);
+                      setShowVehSuggestions(false);
+                      setVehActiveIdx(-1);
+                      loadReport(picked, fromDate, toDate);
+                    } else if (vehicleNo.trim()) {
+                      setShowVehSuggestions(false);
+                      loadReport(vehicleNo, fromDate, toDate);
+                    }
+                  } else if (e.key === 'Escape') {
+                    setShowVehSuggestions(false);
+                    setVehActiveIdx(-1);
+                  }
+                }}
               />
-              <datalist id="veh-list">
-                {vehicleList.map((v) => (
-                  <option key={v} value={v} />
-                ))}
-              </datalist>
+              {showVehSuggestions && vehSuggestions.length > 0 && !(vehSuggestions.length === 1 && vehSuggestions[0].clean === vehQueryClean) && (
+                <div className="tl-veh-dropdown" role="listbox" aria-label="Vehicle suggestions">
+                  {vehSuggestions.map((kv, idx) => (
+                    <button
+                      key={kv.veh}
+                      type="button"
+                      role="option"
+                      aria-selected={idx === vehActiveIdx}
+                      className={`tl-veh-item ${idx === vehActiveIdx ? 'active' : ''}`}
+                      onMouseDown={(e) => {
+                        e.preventDefault();
+                        setVehicleNo(kv.veh);
+                        setShowVehSuggestions(false);
+                        setVehActiveIdx(-1);
+                        loadReport(kv.veh, fromDate, toDate);
+                      }}
+                    >
+                      <span className="tl-veh-plate">{kv.veh}</span>
+                      {kv.partyName && <span className="tl-veh-party">{kv.partyName}</span>}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
 
           <div className="form-group">
             <label className="form-label" htmlFor="veh-from">{t('from')}</label>
-            <div className="input-wrap">
-              <input
-                id="veh-from"
-                type="date"
-                value={fromDate}
-                onChange={(e) => setFromDate(e.target.value)}
-              />
-            </div>
+            <input
+              id="veh-from"
+              type="date"
+              value={fromDate}
+              onChange={(e) => setFromDate(e.target.value)}
+            />
           </div>
 
           <div className="form-group">
             <label className="form-label" htmlFor="veh-to">{t('to')}</label>
-            <div className="input-wrap">
-              <input
-                id="veh-to"
-                type="date"
-                value={toDate}
-                onChange={(e) => setToDate(e.target.value)}
-              />
-            </div>
+            <input
+              id="veh-to"
+              type="date"
+              value={toDate}
+              onChange={(e) => setToDate(e.target.value)}
+            />
           </div>
         </div>
 
         <DatePresets
           fromDate={fromDate}
           toDate={toDate}
+          showAllTime
           onSelect={(f, to) => {
             setFromDate(f);
             setToDate(to);
@@ -240,7 +321,9 @@ export default function VehicleReport() {
                       fontWeight: '600',
                     }}
                   >
-                    {dateOnly(fromDate)} &rarr; {dateOnly(toDate)}
+                    {!fromDate && !toDate
+                      ? (lang === 'gu' ? 'અત્યાર સુધીનો બધો રેકોર્ડ' : 'All Time')
+                      : `${dateOnly(fromDate)} → ${dateOnly(toDate)}`}
                   </span>
                   <span
                     style={{
@@ -405,7 +488,9 @@ export default function VehicleReport() {
                   <span className="a4-meta-lbl">Period</span>
                   <span className="a4-meta-colon">:</span>
                   <span className="a4-meta-val">
-                    {dateOnly(fromDate)} {lang === 'gu' ? 'થી' : 'to'} {dateOnly(toDate)}
+                    {!fromDate && !toDate
+                      ? (lang === 'gu' ? 'અત્યાર સુધીનો બધો રેકોર્ડ' : 'All Time')
+                      : `${dateOnly(fromDate)} ${lang === 'gu' ? 'થી' : 'to'} ${dateOnly(toDate)}`}
                   </span>
                 </div>
                 <div className="a4-meta-row">
@@ -432,7 +517,9 @@ export default function VehicleReport() {
                   ₹ {formatAccountingNumber(report.opening || 0)}
                 </div>
                 <div style={{ fontSize: '10.5px', color: '#94a3b8', marginTop: '1px' }}>
-                  {lang === 'gu' ? `(${dateOnly(fromDate)} પહેલાં)` : `(Before ${dateOnly(fromDate)})`}
+                  {!fromDate && !toDate
+                    ? (lang === 'gu' ? '(શરૂઆતથી અત્યાર સુધી)' : '(From Beginning)')
+                    : (lang === 'gu' ? `(${dateOnly(fromDate)} પહેલાં)` : `(Before ${dateOnly(fromDate)})`)}
                 </div>
               </div>
             </div>
@@ -449,7 +536,6 @@ export default function VehicleReport() {
                   <th style={{ width: '11%', textAlign: 'center' }}>{t('deb')} (₹)</th>
                   <th style={{ width: '11%', textAlign: 'center' }}>{t('cre')} (₹)</th>
                   <th style={{ width: '12.5%', textAlign: 'center' }}>{t('bal')} (₹)</th>
-                  <th className="noprint" style={{ width: '28px', textAlign: 'center' }}>✕</th>
                 </tr>
               </thead>
               <tbody>
@@ -523,22 +609,12 @@ export default function VehicleReport() {
                         >
                           {formatAccountingNumber(r.balance)}
                         </td>
-                        <td className="noprint" style={{ textAlign: 'center' }}>
-                          <button
-                            type="button"
-                            className="btn-del"
-                            title={t('del')}
-                            onClick={() => handleDelete(r.kind || 'loads', r._id || r.id)}
-                          >
-                            ✕
-                          </button>
-                        </td>
                       </tr>
                     );
                   })
                 ) : (
                   <tr>
-                    <td colSpan="9" className="a4-empty-cell">
+                    <td colSpan="8" className="a4-empty-cell">
                       {t('none')}
                     </td>
                   </tr>
@@ -564,7 +640,6 @@ export default function VehicleReport() {
                   <td className="a4-col-num a4-total-amount" style={{ color: (report.pending ?? report.totalPending) > 0 ? '#b91c1c' : '#15803d' }}>
                     ₹ {formatAccountingNumber(report.pending ?? report.totalPending ?? 0)}
                   </td>
-                  <td className="noprint" />
                 </tr>
               </tfoot>
             </table>

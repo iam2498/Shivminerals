@@ -250,7 +250,7 @@ def generate_employee_expense_pdf(report_data: dict, business_info: dict | None 
     if role:
         emp_disp += f" [ {esc(role)} ]"
 
-    period_str = f"{esc(from_date)} to {esc(to_date)}"
+    period_str = f"{esc(from_date)} to {esc(to_date)}" if (from_date and to_date) else (esc(from_date) or esc(to_date) or "All Time")
 
     meta_data = [
         [Paragraph("Name", lbl), Paragraph(f": {emp_disp}", val), ""],
@@ -743,7 +743,7 @@ def generate_party_statement_pdf(
     elif t_date_display:
         period_str = f"Up to {esc(t_date_display)}"
     else:
-        period_str = "-"
+        period_str = "All Time"
 
     open_amt_str = f"{RUPEE} {format_inr(opening)}"
     open_color = "#B91C1C" if opening > 0 else ("#15803D" if opening < 0 else "#000000")
@@ -1223,7 +1223,7 @@ def generate_vehicle_statement_pdf(
     elif t_date_display:
         period_str = f"Up to {esc(t_date_display)}"
     else:
-        period_str = "-"
+        period_str = "All Time"
 
     open_amt_str = f"{RUPEE} {format_inr(opening)}"
     open_color = "#B91C1C" if opening > 0 else ("#15803D" if opening < 0 else "#000000")
@@ -2083,6 +2083,302 @@ def generate_site_statement_pdf(
         [
             Paragraph("<i>* Computer generated site statement & monthly delivery report.</i>", S("FootNoteS", fontSize=7.5, textColor=SUB_TEXT)),
             Paragraph("<b>Authorized Signatory</b>", S("SignPS", fontName=FONT_BOLD, fontSize=8.5, alignment=2))
+        ]
+    ]
+    sign_table = Table(sign_data, colWidths=[W * 0.6, W * 0.4])
+    sign_table.setStyle(TableStyle([
+        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ("LEFTPADDING", (0, 0), (-1, -1), 0),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+    ]))
+    story.append(sign_table)
+
+    doc.build(story, canvasmaker=PartyNumberedCanvas)
+    return buffer.getvalue()
+
+
+def generate_loads_history_pdf(
+    loads_list: list,
+    business_info: dict | None = None,
+    filters_meta: dict | None = None,
+) -> bytes:
+    """
+    Generates an A4 landscape PDF for the filtered Truck Load History report.
+    Supports any combination of search query, date range, entry type, and party filters.
+    """
+    biz = business_info or DEFAULT_BUSINESS_SETTINGS
+    biz_name_str = (biz.get("name") or DEFAULT_BUSINESS_SETTINGS.get("name", "")).strip()
+    biz_addr_str = (biz.get("address") or DEFAULT_BUSINESS_SETTINGS.get("address", "")).strip()
+    biz_phone_str = (biz.get("phone") or DEFAULT_BUSINESS_SETTINGS.get("phone", "")).strip()
+    meta = filters_meta or {}
+
+    buffer = io.BytesIO()
+    margin_l = PDF_THEME.get("PAGE_MARGIN_LEFT", 30)
+    margin_r = PDF_THEME.get("PAGE_MARGIN_RIGHT", 30)
+    margin_t = PDF_THEME.get("PAGE_MARGIN_TOP", 32)
+    margin_b = PDF_THEME.get("PAGE_MARGIN_BOTTOM", 32)
+
+    pagesize = landscape(A4)
+    doc = SimpleDocTemplate(
+        buffer,
+        pagesize=pagesize,
+        leftMargin=margin_l,
+        rightMargin=margin_r,
+        topMargin=margin_t,
+        bottomMargin=margin_b,
+        title="Truck Load History Report",
+        author=biz_name_str,
+    )
+    W = pagesize[0] - (margin_l + margin_r)
+
+    def S(name, **kw):
+        base = dict(fontName=FONT_NORMAL, fontSize=8.5, leading=11, textColor=TEXT_COLOR)
+        base.update(kw)
+        return ParagraphStyle(name, **base)
+
+    biz_name_style = S("BizNameLH", fontName=FONT_BOLD, fontSize=16, leading=20, alignment=1, textColor=TEXT_COLOR)
+    biz_addr_style = S("BizAddrLH", fontSize=9.5, leading=13, alignment=1, textColor=SUB_TEXT)
+    biz_phone_style = S("BizPhoneLH", fontSize=9.5, leading=13, alignment=1, textColor=SUB_TEXT)
+    title_style = S("TitleLH", fontName=FONT_BOLD, fontSize=12, leading=16, alignment=1, textColor=TEXT_COLOR)
+
+    kpi_title = S("KPITitleLH", fontName=FONT_BOLD, fontSize=7.5, leading=10, alignment=1, textColor=SUB_TEXT)
+    kpi_val = S("KPIValLH", fontName=FONT_BOLD, fontSize=9.5, leading=12, alignment=1, textColor=TEXT_COLOR)
+
+    th_c = S("THLHC", fontName=FONT_BOLD, fontSize=8, leading=10.5, alignment=1, textColor=TEXT_COLOR)
+    td_l = S("TDLHL", fontSize=8, leading=10.5, alignment=0, textColor=TEXT_COLOR)
+    td_c = S("TDLHC", fontSize=8, leading=10.5, alignment=1, textColor=TEXT_COLOR)
+    td_r = S("TDLHR", fontSize=8, leading=10.5, alignment=2, textColor=TEXT_COLOR)
+    tot_label = S("TotLabelLH", fontName=FONT_BOLD, fontSize=8, leading=10.5, alignment=2, textColor=TEXT_COLOR)
+    tot_r = S("TotRLH", fontName=FONT_BOLD, fontSize=8, leading=10.5, alignment=2, textColor=TEXT_COLOR)
+
+    story = []
+
+    # 1. Business Letterhead
+    story.append(Paragraph(esc(biz_name_str), biz_name_style))
+    if biz_addr_str:
+        story.append(Paragraph(esc(biz_addr_str), biz_addr_style))
+    if biz_phone_str:
+        story.append(Paragraph(f"Mo: {esc(biz_phone_str)}", biz_phone_style))
+    story.append(Spacer(1, 10))
+
+    story.append(Paragraph("TRUCK LOAD REPORT", title_style))
+    story.append(Spacer(1, 8))
+
+    # 2. Active Filter Summary
+    f_disp = format_date_dmy(meta.get("from", "")) if meta.get("from") else ""
+    t_disp = format_date_dmy(meta.get("to", "")) if meta.get("to") else ""
+    if f_disp and t_disp:
+        period_str = f"{esc(f_disp)} to {esc(t_disp)}"
+    elif f_disp:
+        period_str = f"From {esc(f_disp)}"
+    elif t_disp:
+        period_str = f"Up to {esc(t_disp)}"
+    else:
+        period_str = "All Dates"
+
+    filter_parts = [f"<b>Period:</b> {period_str}"]
+    if meta.get("search"):
+        filter_parts.append(f"<b>Search:</b> {esc(meta['search'])}")
+    if meta.get("entryType"):
+        et_label = "Site Entry" if meta["entryType"] == "site" else "Normal Entry"
+        filter_parts.append(f"<b>Type:</b> {et_label}")
+    if meta.get("partyName"):
+        filter_parts.append(f"<b>Party:</b> {esc(meta['partyName'])}")
+
+    meta_table_data = [[
+        Paragraph(" &nbsp;|&nbsp; ".join(filter_parts), S("MetaLeftLH", fontSize=8.5, leading=11)),
+        Paragraph(f"<b>Total Entries:</b> {len(loads_list)} Records", S("MetaRightLH", fontSize=8.5, leading=11, alignment=2)),
+    ]]
+    meta_table = Table(meta_table_data, colWidths=[W * 0.72, W * 0.28])
+    meta_table.setStyle(TableStyle([
+        ("LEFTPADDING", (0, 0), (-1, -1), 0),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+        ("TOPPADDING", (0, 0), (-1, -1), 1),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 1),
+    ]))
+    story.append(meta_table)
+    story.append(Spacer(1, 6))
+
+    # Compute totals
+    tot_net = 0.0
+    tot_rton = 0.0
+    tot_amt = 0.0
+    tot_cash = 0.0
+    tot_upi = 0.0
+    tot_rem = 0.0
+
+    for l in loads_list:
+        tot_net += float(l.get("netTon") or l.get("mton") or 0.0)
+        tot_rton += float(l.get("royaltyTon") or 0.0)
+        amt = float(l.get("amount") or 0.0)
+        c = float(l.get("cash") or 0.0)
+        u = float(l.get("online") or l.get("upi") or 0.0)
+        rem = float(l.get("remaining") if l.get("remaining") is not None else max(0.0, amt - (c + u)))
+        tot_amt += amt
+        tot_cash += c
+        tot_upi += u
+        tot_rem += rem
+
+    # 3. KPI Summary Row (6 cards)
+    kpi_col_w = [W / 6.0] * 6
+    kpi_data = [
+        [
+            Paragraph("TOTAL LOADS", kpi_title),
+            Paragraph("TOTAL NET WEIGHT", kpi_title),
+            Paragraph("TOTAL ROYALTY TON", kpi_title),
+            Paragraph("TOTAL BILLING", kpi_title),
+            Paragraph("TOTAL PAID (CASH + UPI)", kpi_title),
+            Paragraph("TOTAL DUE", kpi_title),
+        ],
+        [
+            Paragraph(f"<b>{len(loads_list)}</b>", kpi_val),
+            Paragraph(f"<b>{tot_net:,.2f} T</b>", kpi_val),
+            Paragraph(f"<b>{tot_rton:,.2f} T</b>", kpi_val),
+            Paragraph(f"<b>{RUPEE} {format_inr(tot_amt)}</b>", kpi_val),
+            Paragraph(f"<font color='#15803D'><b>{RUPEE} {format_inr(tot_cash + tot_upi)}</b></font>", kpi_val),
+            Paragraph(f"<font color='{'#B91C1C' if tot_rem > 0 else '#555555'}'><b>{RUPEE} {format_inr(tot_rem)}</b></font>", kpi_val),
+        ]
+    ]
+    kpi_table = Table(kpi_data, colWidths=kpi_col_w)
+    kpi_table.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#F9FAFB")),
+        ("BOX", (0, 0), (-1, -1), 0.5, GRID_LINE),
+        ("INNERGRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#E5E7EB")),
+        ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("TOPPADDING", (0, 0), (-1, 0), 4),
+        ("BOTTOMPADDING", (0, 0), (-1, 0), 2),
+        ("TOPPADDING", (0, 1), (-1, 1), 2),
+        ("BOTTOMPADDING", (0, 1), (-1, 1), 4),
+    ]))
+    story.append(kpi_table)
+    story.append(Spacer(1, 10))
+
+    # 4. Loads Table (11 columns, total width = 781.89 pt)
+    col_w = [24, 62, 108, 115, 48, 52, 52, 84, 80, 88, 68]
+    data = [[
+        Paragraph("#", th_c),
+        Paragraph("Date", th_c),
+        Paragraph("Vehicle / Site", th_c),
+        Paragraph("Party Name", th_c),
+        Paragraph("Royalty No", th_c),
+        Paragraph("Net Wt (T)", th_c),
+        Paragraph("Royalty Ton", th_c),
+        Paragraph("Notes", th_c),
+        Paragraph(f"Amount ({RUPEE})", th_c),
+        Paragraph(f"Cash / UPI ({RUPEE})", th_c),
+        Paragraph(f"Due ({RUPEE})", th_c),
+    ]]
+
+    if loads_list:
+        for idx, l in enumerate(loads_list, start=1):
+            d_str = format_date_dmy(l.get("date"))
+            veh = esc(l.get("vehicleNo") or "-")
+            s_obj = l.get("site")
+            s_name = s_obj.get("name", "") if isinstance(s_obj, dict) else (l.get("siteName") or "")
+            if s_name:
+                veh_cell = f"<b>{veh}</b><br/><font size=6.5 color='#0F766E'>[Site: {esc(s_name)}]</font>"
+            else:
+                veh_cell = f"<b>{veh}</b>"
+
+            p_obj = l.get("party")
+            p_name = p_obj.get("name", "-") if isinstance(p_obj, dict) else (l.get("party") or "-")
+            pass_no = esc(l.get("royaltyPassNo") or "-")
+            net_t = float(l.get("netTon") or l.get("mton") or 0.0)
+            roy_t = float(l.get("royaltyTon") or 0.0)
+            notes_txt = esc(strip_emojis(l.get("notes") or l.get("remarks") or "-"))
+
+            amt = float(l.get("amount") or 0.0)
+            c = float(l.get("cash") or 0.0)
+            u = float(l.get("online") or l.get("upi") or 0.0)
+            upi_acc = (l.get("upiAccount") or "").strip()
+            rem = float(l.get("remaining") if l.get("remaining") is not None else max(0.0, amt - (c + u)))
+
+            b_stat = l.get("billingStatus", "")
+            if b_stat == "pending":
+                amt_cell = "<font color='#B45309'>Pending</font>"
+                due_cell = "<font color='#B45309'>To Settle</font>"
+            elif l.get("paidTogether") and amt == 0:
+                amt_cell = "<font color='#1D4ED8'>Combined</font>"
+                due_cell = "<font color='#15803D'>Cleared</font>"
+            else:
+                amt_cell = format_inr(amt)
+                due_cell = f"<font color='#B91C1C'><b>{format_inr(rem)}</b></font>" if rem > 0 else "Nil"
+
+            pay_parts = []
+            if c > 0:
+                pay_parts.append(f"C: {format_inr(c)}")
+            if u > 0:
+                u_str = f"U: {format_inr(u)}"
+                if upi_acc:
+                    u_str += f" ({esc(upi_acc)})"
+                pay_parts.append(u_str)
+            pay_cell = "<br/>".join(pay_parts) if pay_parts else "-"
+
+            data.append([
+                Paragraph(str(idx), td_c),
+                Paragraph(esc(d_str), td_c),
+                Paragraph(veh_cell, td_l),
+                Paragraph(esc(p_name), td_l),
+                Paragraph(pass_no, td_c),
+                Paragraph(f"{net_t:,.2f} T" if net_t else "-", td_r),
+                Paragraph(f"{roy_t:,.2f} T" if roy_t else "-", td_r),
+                Paragraph(notes_txt or "-", td_l),
+                Paragraph(amt_cell, td_r),
+                Paragraph(pay_cell, td_r),
+                Paragraph(due_cell, td_r),
+            ])
+    else:
+        data.append([
+            Paragraph("No truck load entries found for the selected filters.", td_c),
+            "", "", "", "", "", "", "", "", "", ""
+        ])
+
+    # Totals Row
+    data.append([
+        Paragraph("TOTAL:", tot_label),
+        "", "", "", "",
+        Paragraph(f"{tot_net:,.2f} T", tot_r),
+        Paragraph(f"{tot_rton:,.2f} T", tot_r),
+        "",
+        Paragraph(f"{RUPEE} {format_inr(tot_amt)}", tot_r),
+        Paragraph(f"{RUPEE} {format_inr(tot_cash + tot_upi)}", tot_r),
+        Paragraph(f"{RUPEE} {format_inr(tot_rem)}", tot_r),
+    ])
+
+    last_idx = len(data) - 1
+    table_styles = [
+        ("BACKGROUND", (0, 0), (-1, 0), HEADER_BG),
+        ("ALIGN", (0, 0), (-1, 0), "CENTER"),
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("TOPPADDING", (0, 0), (-1, 0), 4),
+        ("BOTTOMPADDING", (0, 0), (-1, 0), 4),
+        ("LEFTPADDING", (0, 0), (-1, -1), 3),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 3),
+        ("BACKGROUND", (0, 1), (-1, last_idx - 1), colors.white),
+        ("TOPPADDING", (0, 1), (-1, last_idx - 1), 3.5),
+        ("BOTTOMPADDING", (0, 1), (-1, last_idx - 1), 3.5),
+        ("BOX", (0, 0), (-1, -1), 0.5, GRID_LINE),
+        ("INNERGRID", (0, 0), (-1, -1), 0.5, GRID_LINE),
+        ("SPAN", (0, last_idx), (4, last_idx)),
+        ("BACKGROUND", (0, last_idx), (-1, last_idx), TOTAL_BG),
+        ("TOPPADDING", (0, last_idx), (-1, last_idx), 5),
+        ("BOTTOMPADDING", (0, last_idx), (-1, last_idx), 5),
+    ]
+
+    if not loads_list:
+        table_styles.append(("SPAN", (0, 1), (-1, 1)))
+        table_styles.append(("ALIGN", (0, 1), (-1, 1), "CENTER"))
+
+    main_table = Table(data, colWidths=col_w, repeatRows=1)
+    main_table.setStyle(TableStyle(table_styles))
+    story.append(main_table)
+
+    story.append(Spacer(1, 12))
+    sign_data = [
+        [
+            Paragraph("<i>* Computer generated truck load history report.</i>", S("FootNoteLH", fontSize=7.5, textColor=SUB_TEXT)),
+            Paragraph("<b>Authorized Signatory</b>", S("SignPLH", fontName=FONT_BOLD, fontSize=8.5, alignment=2)),
         ]
     ]
     sign_table = Table(sign_data, colWidths=[W * 0.6, W * 0.4])

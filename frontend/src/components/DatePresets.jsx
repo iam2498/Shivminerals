@@ -8,7 +8,7 @@ export default function DatePresets({
   fromDate,
   toDate,
   currentPreset = '',
-  showAllTime = false,
+  showAllTime = true,
 }) {
   const { lang, t } = useI18n();
 

@@ -1,14 +1,18 @@
 import re
 from datetime import datetime, timezone
-from fastapi import APIRouter, HTTPException, BackgroundTasks, Query
+from typing import Optional
+from fastapi import APIRouter, HTTPException, BackgroundTasks, Query, Response
 from bson import ObjectId
 
 from ..db import get_db
 from ..models import LoadCreate
+from ..pdf_generator import generate_loads_history_pdf
+from .settings import get_business_settings_doc
 from ..sheets import sync_sheet
 from ..utils import (
     round_half_up,
     parse_ist_datetime,
+    parse_date_range,
     format_ist_text,
     serialize_doc,
     serialize_docs
@@ -227,6 +231,190 @@ async def create_load(load: LoadCreate, bg: BackgroundTasks):
         return serialize_doc(data)
     except HTTPException:
         raise
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+async def _populate_loads(db, loads: list) -> list:
+    party_ids = set()
+    site_ids = set()
+    for l in loads:
+        p = l.get("party")
+        if p:
+            party_ids.add(p)
+        s = l.get("site")
+        if s:
+            site_ids.add(s)
+
+    parties_map = {}
+    if party_ids:
+        p_docs = await db.parties.find({"_id": {"$in": list(party_ids)}}).to_list(length=None)
+        for p in p_docs:
+            parties_map[str(p["_id"])] = p
+
+    sites_map = {}
+    if site_ids:
+        s_docs = await db.sites.find({"_id": {"$in": list(site_ids)}}).to_list(length=None)
+        for s in s_docs:
+            sites_map[str(s["_id"])] = s
+
+    res = []
+    for l in loads:
+        l_dict = serialize_doc(l)
+        p_val = l.get("party")
+        if p_val:
+            p_obj = parties_map.get(str(p_val))
+            if p_obj:
+                l_dict["party"] = {"_id": str(p_obj["_id"]), "name": p_obj.get("name", "")}
+            else:
+                l_dict["party"] = {"_id": str(p_val), "name": str(p_val)}
+        else:
+            l_dict["party"] = None
+
+        s_val = l.get("site")
+        if s_val:
+            s_obj = sites_map.get(str(s_val))
+            if s_obj:
+                l_dict["site"] = {"_id": str(s_obj["_id"]), "name": s_obj.get("name", "")}
+            else:
+                l_dict["site"] = {"_id": str(s_val), "name": l.get("siteName") or str(s_val)}
+        else:
+            l_dict["site"] = None
+
+        l_dict["billingStatus"] = l.get("billingStatus", "billed")
+        res.append(l_dict)
+
+    return res
+
+
+async def _build_history_filter(
+    db,
+    search: Optional[str],
+    from_date: Optional[str],
+    to_date: Optional[str],
+    entry_type: Optional[str],
+    party: Optional[str],
+) -> tuple[dict, str]:
+    conditions = []
+    party_name_label = ""
+
+    if from_date or to_date:
+        f_dt, t_dt = parse_date_range(from_date, to_date)
+        date_cond = {}
+        if from_date:
+            date_cond["$gte"] = f_dt
+        if to_date:
+            date_cond["$lte"] = t_dt
+        if date_cond:
+            conditions.append({"date": date_cond})
+
+    if entry_type and entry_type.strip().lower() in ("normal", "site"):
+        et = entry_type.strip().lower()
+        if et == "site":
+            conditions.append({"$or": [{"entryType": "site"}, {"site": {"$ne": None}}]})
+        else:
+            conditions.append({"entryType": {"$ne": "site"}, "site": None})
+
+    if party and party.strip():
+        clean_p = party.strip()
+        p_vals = [clean_p]
+        try:
+            p_oid = ObjectId(clean_p)
+            p_vals.append(p_oid)
+            p_doc = await db.parties.find_one({"_id": p_oid}, {"name": 1})
+            if p_doc:
+                party_name_label = p_doc.get("name", "")
+        except Exception:
+            pass
+        conditions.append({"party": {"$in": p_vals}})
+
+    if search and search.strip():
+        q = search.strip()
+        rx = {"$regex": re.escape(q), "$options": "i"}
+        or_conds = [
+            {"vehicleNo": rx},
+            {"royaltyPassNo": rx},
+            {"siteName": rx},
+            {"notes": rx},
+            {"remarks": rx},
+            {"sandType": rx},
+        ]
+        matched_parties = await db.parties.find({"name": rx}, {"_id": 1}).to_list(length=None)
+        if matched_parties:
+            p_ids = []
+            for mp in matched_parties:
+                p_ids.append(mp["_id"])
+                p_ids.append(str(mp["_id"]))
+            or_conds.append({"party": {"$in": p_ids}})
+        conditions.append({"$or": or_conds})
+
+    return ({"$and": conditions} if conditions else {}), party_name_label
+
+
+@router.get("/history")
+async def get_loads_history(
+    search: Optional[str] = Query(None),
+    from_date: Optional[str] = Query(None, alias="from"),
+    to_date: Optional[str] = Query(None, alias="to"),
+    entry_type: Optional[str] = Query(None, alias="entryType"),
+    party: Optional[str] = Query(None),
+    skip: int = Query(default=0, ge=0),
+    limit: int = Query(default=20, ge=1, le=200),
+):
+    try:
+        db = get_db()
+        query_filter, _ = await _build_history_filter(db, search, from_date, to_date, entry_type, party)
+
+        total = await db.loads.count_documents(query_filter)
+        loads = await db.loads.find(query_filter).sort("date", -1).skip(skip).limit(limit).to_list(length=limit)
+        items = await _populate_loads(db, loads)
+
+        return {
+            "items": items,
+            "total": total,
+            "skip": skip,
+            "limit": limit,
+        }
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@router.get("/history/pdf")
+async def get_loads_history_pdf(
+    search: Optional[str] = Query(None),
+    from_date: Optional[str] = Query(None, alias="from"),
+    to_date: Optional[str] = Query(None, alias="to"),
+    entry_type: Optional[str] = Query(None, alias="entryType"),
+    party: Optional[str] = Query(None),
+):
+    try:
+        db = get_db()
+        query_filter, party_name_label = await _build_history_filter(
+            db, search, from_date, to_date, entry_type, party
+        )
+        loads = await db.loads.find(query_filter).sort("date", -1).to_list(length=None)
+        items = await _populate_loads(db, loads)
+        business_settings = await get_business_settings_doc()
+
+        pdf_bytes = generate_loads_history_pdf(
+            items,
+            business_settings,
+            filters_meta={
+                "search": (search or "").strip(),
+                "from": from_date or "",
+                "to": to_date or "",
+                "entryType": (entry_type or "").strip().lower(),
+                "partyName": party_name_label,
+            },
+        )
+        f_str = from_date or "all"
+        t_str = to_date or "all"
+        filename = f"Truck_Load_Report_{f_str}_{t_str}.pdf"
+        return Response(
+            content=pdf_bytes,
+            media_type="application/pdf",
+            headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        )
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
 

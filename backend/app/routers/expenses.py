@@ -189,10 +189,13 @@ async def build_employee_report_data(
     if not employee or not employee.strip():
         raise HTTPException(status_code=422, detail="Employee Name or ID is required")
 
-    try:
-        f_dt, t_dt = parse_date_range(from_date, to_date)
-    except ValueError as ve:
-        raise HTTPException(status_code=422, detail=str(ve))
+    has_range = bool((from_date and from_date.strip()) or (to_date and to_date.strip()))
+    f_dt, t_dt = (None, None)
+    if has_range:
+        try:
+            f_dt, t_dt = parse_date_range(from_date, to_date)
+        except ValueError as ve:
+            raise HTTPException(status_code=422, detail=str(ve))
 
     db = get_db()
     emp_clean = employee.strip()
@@ -223,10 +226,9 @@ async def build_employee_report_data(
         match_or.append({"employee": emp_doc["_id"]})
         match_or.append({"employee": str(emp_doc["_id"])})
 
-    q = {
-        "date": {"$gte": f_dt, "$lte": t_dt},
-        "$or": match_or
-    }
+    q = {"$or": match_or}
+    if has_range:
+        q["date"] = {"$gte": f_dt, "$lte": t_dt}
 
     category_str = category if isinstance(category, str) else None
     if category_str and category_str.strip().lower() != "all":
@@ -264,8 +266,8 @@ async def build_employee_report_data(
             "address": emp_address,
             "role": emp_role,
         },
-        "fromDate": format_date_dmy(f_dt),
-        "toDate": format_date_dmy(t_dt),
+        "fromDate": format_date_dmy(f_dt) if f_dt else "",
+        "toDate": format_date_dmy(t_dt) if t_dt else "",
         "items": items,
         "totalExpenses": round_half_up(float(total_decimal), 2),
         "count": len(items)
@@ -353,14 +355,18 @@ async def get_expenses(
     Returns general expenses list and category breakdown for a date range.
     Uses exact Decimal calculation for totals.
     """
-    try:
-        f_dt, t_dt = parse_date_range(from_date, to_date)
-    except ValueError as ve:
-        raise HTTPException(status_code=422, detail=str(ve))
+    has_range = bool((from_date and from_date.strip()) or (to_date and to_date.strip()))
+    f_dt, t_dt = (None, None)
+    if has_range:
+        try:
+            f_dt, t_dt = parse_date_range(from_date, to_date)
+        except ValueError as ve:
+            raise HTTPException(status_code=422, detail=str(ve))
 
     try:
         db = get_db()
-        q = {"date": {"$gte": f_dt, "$lte": t_dt}}
+        date_q = {"date": {"$gte": f_dt, "$lte": t_dt}} if has_range else {}
+        q = dict(date_q)
 
         category_str = category if isinstance(category, str) else None
         if category_str and category_str.strip().lower() != "all":
@@ -371,7 +377,7 @@ async def get_expenses(
             q["name"] = {"$regex": f"^{re.escape(name.strip())}$", "$options": "i"}
 
         # 1. Compute overall period categories, expenses total and advance totals (independent of filters)
-        period_items = await db.expenses.find({"date": {"$gte": f_dt, "$lte": t_dt}}).to_list(length=None)
+        period_items = await db.expenses.find(date_q).to_list(length=None)
 
         by_cat_decimal: dict[str, Decimal] = {}
         period_exp_decimal = Decimal("0.00")
@@ -437,14 +443,18 @@ async def get_general_expenses_pdf(
     for General Expenses / All Staff Members.
     Zero icons and zero emojis in the output PDF.
     """
-    try:
-        f_dt, t_dt = parse_date_range(from_date, to_date)
-    except ValueError as ve:
-        raise HTTPException(status_code=422, detail=str(ve))
+    has_range = bool((from_date and from_date.strip()) or (to_date and to_date.strip()))
+    f_dt, t_dt = (None, None)
+    if has_range:
+        try:
+            f_dt, t_dt = parse_date_range(from_date, to_date)
+        except ValueError as ve:
+            raise HTTPException(status_code=422, detail=str(ve))
 
     try:
         db = get_db()
-        q = {"date": {"$gte": f_dt, "$lte": t_dt}}
+        date_q = {"date": {"$gte": f_dt, "$lte": t_dt}} if has_range else {}
+        q = dict(date_q)
 
         category_str = category if isinstance(category, str) else None
         if category_str and category_str.strip().lower() != "all":
@@ -454,7 +464,7 @@ async def get_general_expenses_pdf(
             q["name"] = {"$regex": f"^{re.escape(name.strip())}$", "$options": "i"}
 
         # 1. Compute overall period categories, expenses total and advance totals
-        period_items = await db.expenses.find({"date": {"$gte": f_dt, "$lte": t_dt}}).to_list(length=None)
+        period_items = await db.expenses.find(date_q).to_list(length=None)
 
         by_cat_decimal: dict[str, Decimal] = {}
         period_exp_decimal = Decimal("0.00")
@@ -505,8 +515,8 @@ async def get_general_expenses_pdf(
             "grandTotal": grand_total_float,
             "filteredTotal": filtered_float,
             "count": len(items),
-            "fromDate": format_date_dmy(f_dt),
-            "toDate": format_date_dmy(t_dt),
+            "fromDate": format_date_dmy(f_dt) if f_dt else "",
+            "toDate": format_date_dmy(t_dt) if t_dt else "",
             "filterStaff": (name or "").strip(),
             "filterCategory": (category or "").strip(),
         }
@@ -516,9 +526,12 @@ async def get_general_expenses_pdf(
 
         clean_staff = re.sub(r"[^a-zA-Z0-9_\-]", "_", (name or "All_Staff").strip()) or "All_Staff"
         clean_staff = re.sub(r"_+", "_", clean_staff).strip("_")
-        clean_from = format_date_dmy(f_dt).replace("-", "_")
-        clean_to = format_date_dmy(t_dt).replace("-", "_")
-        filename = f"Expenses_Report_{clean_staff}_{clean_from}_{clean_to}.pdf"
+        if f_dt and t_dt:
+            clean_from = format_date_dmy(f_dt).replace("-", "_")
+            clean_to = format_date_dmy(t_dt).replace("-", "_")
+            filename = f"Expenses_Report_{clean_staff}_{clean_from}_{clean_to}.pdf"
+        else:
+            filename = f"Expenses_Report_{clean_staff}_All_Time.pdf"
 
         return Response(
             content=pdf_bytes,

@@ -10,7 +10,7 @@ export default function ReportsHub() {
     {
       id: 'party-ledger',
       to: '/stmt',
-      code: '01',
+      icon: '👥',
       title: t('ledger'),
       desc:
         lang === 'gu'
@@ -23,7 +23,7 @@ export default function ReportsHub() {
     {
       id: 'site-ledger',
       to: '/stmt?view=site',
-      code: '02',
+      icon: '🏗️',
       title: lang === 'gu' ? 'સાઇટ ખાતાવહી અને માસિક સેટલમેન્ટ' : 'Site Ledger & Monthly Settlement',
       desc:
         lang === 'gu'
@@ -36,20 +36,20 @@ export default function ReportsHub() {
     {
       id: 'vehicle-report',
       to: '/veh',
-      code: '03',
+      icon: '🚚',
       title: t('vehr'),
       desc:
         lang === 'gu'
           ? 'વાહન નંબર મુજબ ટ્રીપ હિસાબ, રોયલ્ટી ટન અને રોકડ કલેક્શન'
           : 'Vehicle-wise load trips, royalty tons, billing & spot cash',
       tag: lang === 'gu' ? 'ગાડી ટ્રીપ' : 'Fleet & Trips',
-      accent: '#0d9488',
-      bg: '#ccfbf1',
+      accent: '#ea580c',
+      bg: '#ffedd5',
     },
     {
       id: 'daily-daybook',
       to: '/day',
-      code: '04',
+      icon: '📒',
       title: t('dayr'),
       desc:
         lang === 'gu'
@@ -62,7 +62,7 @@ export default function ReportsHub() {
     {
       id: 'employee-ledger',
       to: '/emp',
-      code: '05',
+      icon: '🧑‍🏭',
       title: lang === 'gu' ? 'કર્મચારી પાર્ટી લેજર' : 'Employee Party Ledger',
       desc:
         lang === 'gu'
@@ -75,7 +75,7 @@ export default function ReportsHub() {
     {
       id: 'expense-report',
       to: '/exp',
-      code: '06',
+      icon: '⛽',
       title: t('expReport'),
       desc:
         lang === 'gu'
@@ -122,7 +122,7 @@ export default function ReportsHub() {
           >
             <div>
               <div className="report-card-header">
-                <div className="report-card-icon-box" style={{ fontSize: '16px', fontWeight: '800', fontFamily: 'monospace' }}>{r.code}</div>
+                <div className="report-card-icon-box" style={{ fontSize: '24px', lineHeight: 1 }}>{r.icon}</div>
                 <span className="report-card-tag">{r.tag}</span>
               </div>
               <div className="report-card-body">

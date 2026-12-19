@@ -1241,7 +1241,7 @@ export default function Parties() {
                       fontWeight: '600',
                     }}
                   >
-                    {dateOnly(fromDate)} &rarr; {dateOnly(toDate)}
+                    {fromDate || toDate ? <>{dateOnly(fromDate)} &rarr; {dateOnly(toDate)}</> : (lang === 'gu' ? 'બધો રેકોર્ડ' : 'All Time')}
                   </span>
                   <span
                     style={{
@@ -1389,7 +1389,7 @@ export default function Parties() {
                   <span className="a4-meta-lbl">Period</span>
                   <span className="a4-meta-colon">:</span>
                   <span className="a4-meta-val">
-                    {dateOnly(fromDate)} {lang === 'gu' ? 'થી' : 'to'} {dateOnly(toDate)}
+                    {fromDate || toDate ? <>{dateOnly(fromDate)} {lang === 'gu' ? 'થી' : 'to'} {dateOnly(toDate)}</> : (lang === 'gu' ? 'બધો રેકોર્ડ (All Time)' : 'All Time')}
                   </span>
                 </div>
               </div>
@@ -1409,7 +1409,7 @@ export default function Parties() {
                   ₹ {formatAccountingNumber(statement.opening)}
                 </div>
                 <div style={{ fontSize: '10.5px', color: '#94a3b8', marginTop: '1px' }}>
-                  {lang === 'gu' ? `(${dateOnly(fromDate)} પહેલાં)` : `(Before ${dateOnly(fromDate)})`}
+                  {fromDate ? (lang === 'gu' ? `(${dateOnly(fromDate)} પહેલાં)` : `(Before ${dateOnly(fromDate)})`) : (lang === 'gu' ? '(શરૂઆતથી)' : '(From Beginning)')}
                 </div>
               </div>
             </div>

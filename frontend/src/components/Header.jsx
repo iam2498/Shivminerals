@@ -81,6 +81,12 @@ export default function Header() {
             <NavLink to="/load" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
               {t('load')}
             </NavLink>
+            <NavLink to="/exp" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+              {t('exp')}
+            </NavLink>
+            <NavLink to="/emp" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+              {t('emp')}
+            </NavLink>
             <NavLink to="/pay" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
               {t('pay')}
             </NavLink>
@@ -89,12 +95,6 @@ export default function Header() {
             </NavLink>
             <NavLink to="/rep" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
               {t('rep')}
-            </NavLink>
-            <NavLink to="/emp" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
-              {t('emp')}
-            </NavLink>
-            <NavLink to="/exp" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
-              {t('exp')}
             </NavLink>
           </nav>
 

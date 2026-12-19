@@ -152,7 +152,8 @@ export default function Expenses() {
     try {
       const blob = await fetchPdfBlob();
       const staffPart = filterStaff ? sanitizeFilename(filterStaff) : "All_Staff";
-      const filename = `Expenses_Report_${staffPart}_${formatDMY(fromDate)}_${formatDMY(toDate)}.pdf`;
+      const datePart = fromDate || toDate ? `${formatDMY(fromDate)}_${formatDMY(toDate)}` : "All_Time";
+      const filename = `Expenses_Report_${staffPart}_${datePart}.pdf`;
       const blobUrl = window.URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = blobUrl;
@@ -834,7 +835,7 @@ export default function Expenses() {
                 }}
               >
                 <span>
-                  <b>{dateOnly(fromDate)}</b> &rarr; <b>{dateOnly(toDate)}</b>
+                  {fromDate || toDate ? <><b>{dateOnly(fromDate)}</b> &rarr; <b>{dateOnly(toDate)}</b></> : <b>{lang === "gu" ? "બધો રેકોર્ડ (All Time)" : "All Time"}</b>}
                 </span>
                 <span>
                   <b>{staffLabel}</b>

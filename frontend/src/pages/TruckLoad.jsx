@@ -60,18 +60,23 @@ export default function TruckLoad() {
   const [newSiteRate, setNewSiteRate] = useState('');
   const [savingNewSite, setSavingNewSite] = useState(false);
   const [recentSearch, setRecentSearch] = useState('');
+  const [allVehicles, setAllVehicles] = useState([]);
+  const [showVehSuggestions, setShowVehSuggestions] = useState(false);
+  const [vehActiveIdx, setVehActiveIdx] = useState(-1);
 
-  // Load parties, sites and recent loads
+  // Load parties, sites, recent loads, and all historical vehicles
   const loadData = async () => {
     try {
-      const [ps, rls, ss] = await Promise.all([
+      const [ps, rls, ss, vs] = await Promise.all([
         api('parties').catch(() => []),
         api('loads?limit=30').catch(() => []),
         api('sites').catch(() => []),
+        api('vehicles').catch(() => []),
       ]);
       setParties(ps || []);
       setRecentLoads(rls || []);
       setSites(ss || []);
+      setAllVehicles(vs || []);
     } catch (err) {
       console.error(err);
     }
@@ -311,7 +316,7 @@ export default function TruckLoad() {
     setManualFlags(newManual);
 
     if (toNum(nextOnline) > 0 && !upiAccount) {
-      setUpiAccount('Shiv minerals account');
+      setUpiAccount('SM');
     }
   };
 
@@ -335,7 +340,7 @@ export default function TruckLoad() {
       setOnline(totStr);
       setRemaining('0');
       setManualFlags({ amount: true, cash: true, online: true, remaining: true });
-      if (!upiAccount) setUpiAccount('Shiv minerals account');
+      if (!upiAccount) setUpiAccount('SM');
     }
   };
 
@@ -530,7 +535,7 @@ export default function TruckLoad() {
     }
   };
 
-  // Collect all known vehicles from parties and recent loads for datalist autocomplete
+  // Collect all known vehicles from parties, recent loads, and /api/vehicles for smart autocomplete
   const knownVehicles = [];
   const seenVehicles = new Set();
 
@@ -538,10 +543,12 @@ export default function TruckLoad() {
     const pTrucks = p.vehicles || p.trucks || [];
     pTrucks.forEach((tr) => {
       const upper = String(tr).trim().toUpperCase();
-      if (upper && !seenVehicles.has(upper)) {
-        seenVehicles.add(upper);
+      const cleaned = cleanPlate(upper);
+      if (cleaned && !seenVehicles.has(cleaned)) {
+        seenVehicles.add(cleaned);
         knownVehicles.push({
           veh: upper,
+          clean: cleaned,
           partyName: p.name,
         });
       }
@@ -550,208 +557,353 @@ export default function TruckLoad() {
 
   recentLoads.forEach((l) => {
     const upper = String(l.vehicleNo || '').trim().toUpperCase();
-    if (upper && !seenVehicles.has(upper)) {
-      seenVehicles.add(upper);
+    const cleaned = cleanPlate(upper);
+    if (cleaned && !seenVehicles.has(cleaned)) {
+      seenVehicles.add(cleaned);
       knownVehicles.push({
         veh: upper,
+        clean: cleaned,
         partyName: l.party?.name || '',
       });
     }
   });
 
+  allVehicles.forEach((v) => {
+    const upper = String(v || '').trim().toUpperCase();
+    const cleaned = cleanPlate(upper);
+    if (cleaned && !seenVehicles.has(cleaned)) {
+      seenVehicles.add(cleaned);
+      knownVehicles.push({
+        veh: upper,
+        clean: cleaned,
+        partyName: '',
+      });
+    }
+  });
+
+  const vehQueryClean = cleanPlate(vehicleNo);
+  const vehSuggestions = (() => {
+    if (!vehQueryClean) {
+      return knownVehicles.slice(0, 8);
+    }
+    const matches = knownVehicles.filter((kv) => kv.clean.includes(vehQueryClean));
+    matches.sort((a, b) => {
+      const aStart = a.clean.startsWith(vehQueryClean) ? 0 : a.clean.endsWith(vehQueryClean) ? 1 : 2;
+      const bStart = b.clean.startsWith(vehQueryClean) ? 0 : b.clean.endsWith(vehQueryClean) ? 1 : 2;
+      if (aStart !== bStart) return aStart - bStart;
+      return a.veh.localeCompare(b.veh);
+    });
+    return matches.slice(0, 10);
+  })();
+
+  const handleSelectVehicleSuggestion = (veh) => {
+    handleVehicleChange(veh);
+    setShowVehSuggestions(false);
+    setVehActiveIdx(-1);
+  };
+
   return (
     <div className="tl-page">
-      <BackBar />
+      <div className="clean-tabs-bar noprint">
+        <BackBar />
+        {/* Segmented Entry Mode Switch outside the white card */}
+        <div className="clean-tabs" role="tablist" aria-label="Entry Mode">
+          <button
+            type="button"
+            className={`clean-tab-btn ${entryMode === 'normal' ? 'active' : ''}`}
+            onClick={() => {
+              setEntryMode('normal');
+              setSiteId('');
+            }}
+          >
+            {lang === 'gu' ? 'સામાન્ય એન્ટ્રી' : 'Normal Entry'}
+          </button>
+          <button
+            type="button"
+            className={`clean-tab-btn ${entryMode === 'site' ? 'active' : ''}`}
+            onClick={() => {
+              setEntryMode('site');
+              setPaidTogether(false);
+            }}
+          >
+            {lang === 'gu' ? 'સાઇટ એન્ટ્રી' : 'Site Entry'}
+          </button>
+        </div>
+      </div>
 
       <div className="tl-surface">
-        {/* Page Header */}
-        <div className="tl-header">
-          <div className="tl-header-text">
-            <h1 className="tl-title">
-              {lang === 'gu' ? 'નવી ટ્રક એન્ટ્રી' : 'New Truck Entry'}
-            </h1>
-            <p className="tl-subtitle">
-              {lang === 'gu'
-                ? '* નિશાની વાળા ખાના ફરજિયાત છે. બાકીની વિગતો વૈકલ્પિક છે.'
-                : 'Fill the fields marked *. Everything else is optional.'}
-            </p>
-          </div>
-
-          {/* Segmented Entry Mode Switch */}
-          <div className="tl-segmented noprint" role="tablist" aria-label="Entry Mode">
-            <button
-              type="button"
-              className={`tl-seg-btn ${entryMode === 'normal' ? 'active' : ''}`}
-              onClick={() => {
-                setEntryMode('normal');
-                setSiteId('');
-              }}
-            >
-              {lang === 'gu' ? 'સામાન્ય એન્ટ્રી' : 'Normal Entry'}
-            </button>
-            <button
-              type="button"
-              className={`tl-seg-btn ${entryMode === 'site' ? 'active' : ''}`}
-              onClick={() => {
-                setEntryMode('site');
-                setPaidTogether(false);
-              }}
-            >
-              {lang === 'gu' ? 'સાઇટ એન્ટ્રી' : 'Site Entry'}
-            </button>
-          </div>
-        </div>
-
-        {/* Editing Mode Banner */}
-        {editingLoadId && (
-          <div className="tl-edit-banner">
-            <span>
-              {lang === 'gu'
-                ? `એન્ટ્રી સુધારો મોડ: ${vehicleNo || ''}`
-                : `Editing Entry: ${vehicleNo || ''}`}
-            </span>
-            <button
-              type="button"
-              className="tl-link-btn"
-              onClick={() => {
-                resetFormFields();
-                if (searchParams.get('edit')) {
-                  navigate('/load', { replace: true });
-                }
-              }}
-            >
-              {lang === 'gu' ? 'રદ કરો' : 'Cancel Edit'}
-            </button>
-          </div>
-        )}
-
-        {/* Site Entry Mode Notice Banner */}
-        {entryMode === 'site' && (
-          <div className="tl-site-banner">
-            <span>
-              {lang === 'gu'
-                ? 'સાઇટ એન્ટ્રી મોડ: ગ્રાહક સાઇટ ડિલિવરી (માસિક સેટલમેન્ટ માટે)'
-                : 'Site Entry Mode: Delivery to Customer Site (Billed in Monthly Settlement)'}
-            </span>
-            <span>
-              {lang === 'gu' ? 'સાઇટ ફરજિયાત • રકમ વૈકલ્પિક' : 'Site Mandatory • Payment Optional'}
-            </span>
-          </div>
-        )}
-
         <form onSubmit={handleSubmit}>
-          {/* Section 1 - 1 Truck */}
-          <section className="tl-section">
-            <div className="tl-section-head">
-              <span className="tl-step-num">1</span>
-              <h2 className="tl-section-title">{lang === 'gu' ? 'ટ્રક' : 'Truck'}</h2>
+          {/* Page Header: Title Left, Date & Time Right */}
+          <div className="tl-header">
+            <div className="tl-header-text">
+              <h1 className="tl-title">
+                {editingLoadId
+                  ? (lang === 'gu' ? 'ટ્રક એન્ટ્રી સુધારો' : 'Edit Truck Entry')
+                  : (lang === 'gu' ? 'નવી ટ્રક એન્ટ્રી' : 'New Truck Entry')}
+              </h1>
+              <p className="tl-subtitle">
+                {lang === 'gu'
+                  ? '* નિશાની વાળા ખાના ફરજિયાત છે. બાકીની વિગતો વૈકલ્પિક છે.'
+                  : 'Fill the fields marked *. Everything else is optional.'}
+              </p>
             </div>
 
-            <div className="tl-fields">
+            <div className="tl-header-right">
+              <div className="tl-header-date">
+                <label className="tl-label" htmlFor="load-date">
+                  <span>{t('dateTime')}</span>
+                  <span className="tl-hint">{lang === 'gu' ? 'ઓટો' : 'Auto'}</span>
+                </label>
+                <input
+                  id="load-date"
+                  className="tl-input tl-date-input"
+                  type="datetime-local"
+                  value={date}
+                  onChange={(e) => setDate(e.target.value)}
+                  required
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Editing Mode Banner */}
+          {editingLoadId && (
+            <div className="tl-edit-banner">
+              <span>
+                {lang === 'gu'
+                  ? `એન્ટ્રી સુધારો મોડ: ${vehicleNo || ''}`
+                  : `Editing Entry: ${vehicleNo || ''}`}
+              </span>
+              <button
+                type="button"
+                className="tl-link-btn"
+                onClick={() => {
+                  resetFormFields();
+                  if (searchParams.get('edit')) {
+                    navigate('/load', { replace: true });
+                  }
+                }}
+              >
+                {lang === 'gu' ? 'રદ કરો' : 'Cancel Edit'}
+              </button>
+            </div>
+          )}
+
+          {/* Site Entry Mode Notice Banner */}
+          {entryMode === 'site' && (
+            <div className="tl-site-banner">
+              <span>
+                {lang === 'gu'
+                  ? 'સાઇટ એન્ટ્રી મોડ: ગ્રાહક સાઇટ ડિલિવરી (માસિક સેટલમેન્ટ માટે)'
+                  : 'Site Entry Mode: Delivery to Customer Site (Billed in Monthly Settlement)'}
+              </span>
+              <span>
+                {lang === 'gu' ? 'સાઇટ ફરજિયાત • રકમ વૈકલ્પિક' : 'Site Mandatory • Payment Optional'}
+              </span>
+            </div>
+          )}
+
+          {/* 2-Column Main Split: TRUCK & LOAD | PAYMENT */}
+          <div className="tl-main-cols">
+            {/* LEFT COLUMN: TRUCK & LOAD */}
+            <div className="tl-col">
+              <div className="tl-col-head">
+                <h2 className="tl-col-title">
+                  {lang === 'gu' ? 'ટ્રક અને લોડ' : 'TRUCK & LOAD'}
+                </h2>
+              </div>
+
+              {/* Vehicle Number * + Royalty No */}
               <div className="tl-grid-2">
-                {/* Vehicle Number * */}
                 <div className="tl-field">
                   <label className="tl-label" htmlFor="load-veh">
                     <span>
                       {t('veh')} <span className="tl-req">*</span>
                     </span>
-                    <span className="tl-hint">
-                      {lang === 'gu' ? 'કેપિટલ અક્ષરો' : 'Capital letters'}
-                    </span>
                   </label>
-                  <input
-                    id="load-veh"
-                    list="load-veh-datalist"
-                    className="tl-input tl-input-primary tl-input-plate"
-                    type="text"
-                    placeholder="GJ02AB1234"
-                    value={vehicleNo}
-                    onChange={(e) => handleVehicleChange(e.target.value)}
-                    required
-                  />
-                  <datalist id="load-veh-datalist">
-                    {knownVehicles.map((kv) => (
-                      <option
-                        key={kv.veh}
-                        value={kv.veh}
-                        label={kv.partyName ? `${kv.veh} (${kv.partyName})` : kv.veh}
-                      />
-                    ))}
-                  </datalist>
+                  <div className="tl-veh-wrap">
+                    <input
+                      id="load-veh"
+                      className="tl-input tl-input-plate"
+                      type="text"
+                      placeholder="GJ02AB1234"
+                      autoComplete="off"
+                      value={vehicleNo}
+                      onFocus={() => setShowVehSuggestions(true)}
+                      onBlur={() => {
+                        setTimeout(() => {
+                          setShowVehSuggestions(false);
+                          setVehActiveIdx(-1);
+                        }, 150);
+                      }}
+                      onChange={(e) => {
+                        handleVehicleChange(e.target.value);
+                        setShowVehSuggestions(true);
+                        setVehActiveIdx(-1);
+                      }}
+                      onKeyDown={(e) => {
+                        if (!showVehSuggestions || vehSuggestions.length === 0) return;
+                        if (e.key === 'ArrowDown') {
+                          e.preventDefault();
+                          setVehActiveIdx((prev) => (prev + 1) % vehSuggestions.length);
+                        } else if (e.key === 'ArrowUp') {
+                          e.preventDefault();
+                          setVehActiveIdx((prev) => (prev <= 0 ? vehSuggestions.length - 1 : prev - 1));
+                        } else if (e.key === 'Enter' && vehActiveIdx >= 0 && vehSuggestions[vehActiveIdx]) {
+                          e.preventDefault();
+                          handleSelectVehicleSuggestion(vehSuggestions[vehActiveIdx].veh);
+                        } else if (e.key === 'Escape') {
+                          setShowVehSuggestions(false);
+                          setVehActiveIdx(-1);
+                        }
+                      }}
+                      required
+                    />
+                    {showVehSuggestions && vehSuggestions.length > 0 && !(vehSuggestions.length === 1 && vehSuggestions[0].clean === vehQueryClean) && (
+                      <div className="tl-veh-dropdown" role="listbox" aria-label="Vehicle suggestions">
+                        {vehSuggestions.map((kv, idx) => (
+                          <button
+                            key={kv.veh}
+                            type="button"
+                            role="option"
+                            aria-selected={idx === vehActiveIdx}
+                            className={`tl-veh-item ${idx === vehActiveIdx ? 'active' : ''}`}
+                            onMouseDown={(e) => {
+                              e.preventDefault();
+                              handleSelectVehicleSuggestion(kv.veh);
+                            }}
+                          >
+                            <span className="tl-veh-plate">{kv.veh}</span>
+                            {kv.partyName && <span className="tl-veh-party">{kv.partyName}</span>}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                   {matchedParty && (
                     <div className="tl-match-note">
                       {lang === 'gu'
-                        ? `આ વાહન "${matchedParty.name}" પાર્ટીનું છે (આપમેળે પસંદ કરેલ)`
-                        : `Belongs to: ${matchedParty.name} (Auto-matched)`}
+                        ? `પાર્ટી: ${matchedParty.name} (ઓટો)`
+                        : `Party: ${matchedParty.name} (Auto-matched)`}
                     </div>
                   )}
                 </div>
 
-                {/* Date & Time */}
                 <div className="tl-field">
-                  <label className="tl-label" htmlFor="load-date">
-                    <span>{t('dateTime')}</span>
-                    <span className="tl-hint">
-                      {lang === 'gu' ? 'આપમેળે ભરેલ' : 'Auto-filled'}
-                    </span>
+                  <label className="tl-label" htmlFor="load-pass">
+                    <span>{t('pass')}</span>
+                    <span className="tl-hint">{lang === 'gu' ? 'વૈકલ્પિક' : 'Optional'}</span>
                   </label>
                   <input
-                    id="load-date"
+                    id="load-pass"
                     className="tl-input"
-                    type="datetime-local"
-                    value={date}
-                    onChange={(e) => setDate(e.target.value)}
-                    required
+                    type="text"
+                    placeholder={lang === 'gu' ? 'દા.ત. 0213' : 'e.g. 0213'}
+                    value={royaltyPassNo}
+                    onChange={(e) => setRoyaltyPassNo(e.target.value)}
                   />
                 </div>
               </div>
 
-              <div className={entryMode === 'site' ? 'tl-grid-2' : ''}>
-                {/* Site Select (Mandatory in Site Entry Mode) */}
-                {entryMode === 'site' && (
-                  <div className="tl-field">
-                    <label className="tl-label" htmlFor="load-site">
-                      <span>
-                        {t('site')} <span className="tl-req">*</span>
-                      </span>
-                      <button
-                        type="button"
-                        className="tl-link-btn"
-                        onClick={() => setShowAddSiteModal(true)}
-                      >
-                        + {t('addSite')}
-                      </button>
-                    </label>
-                    <select
-                      id="load-site"
-                      className="tl-select"
-                      value={siteId}
-                      required
-                      onChange={(e) => setSiteId(e.target.value)}
+              {/* Site Select (Mandatory in Site Entry Mode) */}
+              {entryMode === 'site' && (
+                <div className="tl-field">
+                  <label className="tl-label" htmlFor="load-site">
+                    <span>
+                      {t('site')} <span className="tl-req">*</span>
+                    </span>
+                    <button
+                      type="button"
+                      className="tl-link-btn"
+                      onClick={() => setShowAddSiteModal(true)}
                     >
-                      <option value="">
-                        -- {lang === 'gu' ? 'સાઇટ પસંદ કરો (ફરજિયાત)' : 'Select Site (Mandatory)'} --
+                      + {t('addSite')}
+                    </button>
+                  </label>
+                  <select
+                    id="load-site"
+                    className="tl-select"
+                    value={siteId}
+                    required
+                    onChange={(e) => setSiteId(e.target.value)}
+                  >
+                    <option value="">
+                      -- {lang === 'gu' ? 'સાઇટ પસંદ કરો (ફરજિયાત)' : 'Select Site (Mandatory)'} --
+                    </option>
+                    {sites.map((s) => (
+                      <option key={s._id} value={s._id}>
+                        {s.name} {s.contactPerson ? `(${s.contactPerson})` : ''}
                       </option>
-                      {sites.map((s) => (
-                        <option key={s._id} value={s._id}>
-                          {s.name} {s.contactPerson ? `(${s.contactPerson})` : ''}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                )}
+                    ))}
+                  </select>
+                </div>
+              )}
 
-                {/* Party Name */}
+              {/* Net Weight * + Royalty Ton */}
+              <div className="tl-grid-2">
+                <div className="tl-field">
+                  <label className="tl-label" htmlFor="load-mton">
+                    <span>
+                      {lang === 'gu' ? 'ચોખ્ખું વજન' : 'Net Weight'}{' '}
+                      {entryMode === 'normal' && <span className="tl-req">*</span>}
+                    </span>
+                  </label>
+                  <div className="tl-affix-wrap">
+                    <input
+                      id="load-mton"
+                      className="tl-input tl-has-suffix"
+                      type="number"
+                      step="any"
+                      placeholder="0.00"
+                      inputMode="decimal"
+                      value={mTon}
+                      onChange={(e) => handleMTonChange(e.target.value)}
+                      required={entryMode === 'normal'}
+                    />
+                    <span className="tl-suffix">MTon</span>
+                  </div>
+                </div>
+
+                <div className="tl-field">
+                  <label className="tl-label" htmlFor="load-rton">
+                    <span>{t('rton')}</span>
+                    <span className="tl-hint">{lang === 'gu' ? 'વૈકલ્પિક' : 'Optional'}</span>
+                  </label>
+                  <div className="tl-affix-wrap">
+                    <input
+                      id="load-rton"
+                      className="tl-input tl-has-suffix"
+                      type="number"
+                      step="any"
+                      placeholder="0.00"
+                      inputMode="decimal"
+                      value={royaltyTon}
+                      onChange={(e) => setRoyaltyTon(e.target.value)}
+                    />
+                    <span className="tl-suffix">Ton</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Sand / Material Type + Party Name */}
+              <div className="tl-grid-2">
+                <div className="tl-field">
+                  <label className="tl-label" htmlFor="load-sand">
+                    <span>{t('sand')}</span>
+                  </label>
+                  <input
+                    id="load-sand"
+                    className="tl-input"
+                    type="text"
+                    value={sandType}
+                    onChange={(e) => setSandType(e.target.value)}
+                  />
+                </div>
+
                 <div className="tl-field">
                   <label className="tl-label" htmlFor="load-party">
                     <span>{t('party')}</span>
-                    {matchedParty && partyId === matchedParty._id ? (
-                      <span className="tl-hint" style={{ color: 'var(--primary-text)', fontWeight: 600 }}>
-                        {lang === 'gu' ? 'આપમેળે પસંદ' : 'Auto-matched'}
-                      </span>
-                    ) : (
-                      <span className="tl-hint">{lang === 'gu' ? 'વૈકલ્પિક' : 'Optional'}</span>
-                    )}
+                    <span className="tl-hint">{lang === 'gu' ? 'વૈકલ્પિક' : 'Optional'}</span>
                   </label>
                   <select
                     id="load-party"
@@ -761,7 +913,7 @@ export default function TruckLoad() {
                   >
                     <option value="">
                       {entryMode === 'site'
-                        ? `-- ${lang === 'gu' ? 'ટ્રક માલિક પસંદ કરો (વૈકલ્પિક)' : 'Select Truck Owner (Optional)'} --`
+                        ? `-- ${lang === 'gu' ? 'ટ્રક માલિક (વૈકલ્પિક)' : 'Truck Owner (Optional)'} --`
                         : `-- ${t('optionalParty')} --`}
                     </option>
                     {parties.map((p) => (
@@ -777,112 +929,40 @@ export default function TruckLoad() {
                   )}
                 </div>
               </div>
-            </div>
-          </section>
 
-          {/* Section 2 - 2 Material & Weight */}
-          <section className="tl-section">
-            <div className="tl-section-head">
-              <span className="tl-step-num">2</span>
-              <h2 className="tl-section-title">
-                {lang === 'gu' ? 'માલ અને વજન' : 'Material & Weight'}
-              </h2>
-            </div>
-
-            <div className="tl-grid-4">
-              {/* Sand / Material Type */}
+              {/* Notes & Remarks */}
               <div className="tl-field">
-                <label className="tl-label" htmlFor="load-sand">
-                  <span>{t('sand')}</span>
-                </label>
-                <input
-                  id="load-sand"
-                  className="tl-input"
-                  type="text"
-                  value={sandType}
-                  onChange={(e) => setSandType(e.target.value)}
-                />
-              </div>
-
-              {/* Net Weight (MTon) * */}
-              <div className="tl-field">
-                <label className="tl-label" htmlFor="load-mton">
-                  <span>
-                    {lang === 'gu' ? 'ચોખ્ખું વજન (MTon)' : 'Net Weight (MTon)'}{' '}
-                    {entryMode === 'normal' && <span className="tl-req">*</span>}
-                  </span>
-                  <span className="tl-hint">
-                    {lang === 'gu' ? 'ટનમાં (MT)' : 'in Tons (MT)'}
-                  </span>
-                </label>
-                <input
-                  id="load-mton"
-                  className="tl-input tl-input-primary"
-                  type="number"
-                  step="any"
-                  placeholder="0.00"
-                  inputMode="decimal"
-                  value={mTon}
-                  onChange={(e) => handleMTonChange(e.target.value)}
-                  required={entryMode === 'normal'}
-                />
-              </div>
-
-              {/* Royalty No */}
-              <div className="tl-field">
-                <label className="tl-label" htmlFor="load-pass">
-                  <span>{t('pass')}</span>
+                <label className="tl-label" htmlFor="load-notes">
+                  <span>{lang === 'gu' ? 'નોંધ અને રીમાર્કસ' : 'Notes & Remarks'}</span>
                   <span className="tl-hint">{lang === 'gu' ? 'વૈકલ્પિક' : 'Optional'}</span>
                 </label>
-                <input
-                  id="load-pass"
-                  className="tl-input"
-                  type="text"
-                  placeholder={lang === 'gu' ? 'દા.ત. 0213' : 'e.g. 0213'}
-                  value={royaltyPassNo}
-                  onChange={(e) => setRoyaltyPassNo(e.target.value)}
-                />
-              </div>
-
-              {/* Royalty Ton */}
-              <div className="tl-field">
-                <label className="tl-label" htmlFor="load-rton">
-                  <span>{t('rton')}</span>
-                  <span className="tl-hint">{lang === 'gu' ? 'વૈકલ્પિક' : 'Optional'}</span>
-                </label>
-                <input
-                  id="load-rton"
-                  className="tl-input"
-                  type="number"
-                  step="any"
-                  placeholder="0.00"
-                  inputMode="decimal"
-                  value={royaltyTon}
-                  onChange={(e) => setRoyaltyTon(e.target.value)}
+                <textarea
+                  id="load-notes"
+                  className="tl-textarea"
+                  placeholder={
+                    lang === 'gu'
+                      ? 'કોઈ ખાસ નોંધ અથવા રીમાર્કસ (દા.ત. સંયુક્ત પેમેન્ટ વિગત)'
+                      : 'Enter remarks or notes (e.g. combined payment info)'
+                  }
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
                 />
               </div>
             </div>
-          </section>
 
-          {/* Section 3 - 3 Payment */}
-          <section className="tl-section">
-            <div className="tl-section-head">
-              <span className="tl-step-num">3</span>
-              <h2 className="tl-section-title">{lang === 'gu' ? 'પેમેન્ટ' : 'Payment'}</h2>
-            </div>
+            {/* RIGHT COLUMN: PAYMENT */}
+            <div className="tl-col tl-col-right">
+              <div className="tl-col-head">
+                <h2 className="tl-col-title">
+                  {lang === 'gu' ? 'પેમેન્ટ' : 'PAYMENT'}
+                </h2>
 
-            <div className="tl-fields">
-              {/* Combined / Multi-Truck Payment Checkbox (Normal Entry) */}
-              {entryMode === 'normal' && (
-                <label
-                  htmlFor="load-paid-together"
-                  className={`tl-check-box ${paidTogether ? 'checked' : ''}`}
-                >
-                  <span className="tl-check-left">
+                {entryMode === 'normal' && (
+                  <label htmlFor="load-paid-together" className="tl-inline-check">
                     <input
                       type="checkbox"
                       id="load-paid-together"
-                      className="tl-checkbox"
+                      className="tl-checkbox-sm"
                       checked={paidTogether}
                       onChange={(e) => {
                         const chk = e.target.checked;
@@ -895,40 +975,31 @@ export default function TruckLoad() {
                         }
                       }}
                     />
-                    <span className="tl-check-title">
+                    <span>
                       {lang === 'gu'
-                        ? '૨ કે તેથી વધુ ટ્રક માટે એક જ પેમેન્ટ'
+                        ? '૨+ ટ્રક માટે એક પેમેન્ટ'
                         : 'One payment for 2 or more trucks'}
                     </span>
-                  </span>
-                  <span className="tl-check-sub">
-                    {lang === 'gu'
-                      ? 'જો માલિકે ઘણી ટ્રકોનું પેમેન્ટ એકસાથે ચૂકવ્યું હોય તો આ ટીક કરો.'
-                      : 'Tick this if the owner paid for many trucks together.'}
-                  </span>
-                </label>
-              )}
-
-              {/* Total Amount, Cash, UPI, Remaining (4-column desktop grid) */}
-              <div className="tl-grid-4">
-                {/* Total Amount (₹) * */}
-                <div className="tl-field">
-                  <label className="tl-label" htmlFor="load-amount">
-                    <span>
-                      {t('totalAmount')}{' '}
-                      {entryMode === 'normal' && !paidTogether && <span className="tl-req">*</span>}
-                    </span>
-                    <span className="tl-hint">
-                      {entryMode === 'site'
-                        ? (lang === 'gu' ? 'વૈકલ્પિક' : 'Optional')
-                        : paidTogether
-                        ? (lang === 'gu' ? 'વૈકલ્પિક' : 'Optional')
-                        : (lang === 'gu' ? 'બિલ રકમ' : 'Bill Amount')}
-                    </span>
                   </label>
+                )}
+              </div>
+
+              {/* Total Amount * */}
+              <div className="tl-field">
+                <label className="tl-label" htmlFor="load-amount">
+                  <span>
+                    {t('totalAmount')}{' '}
+                    {entryMode === 'normal' && !paidTogether && <span className="tl-req">*</span>}
+                  </span>
+                  {(entryMode === 'site' || paidTogether) && (
+                    <span className="tl-hint">{lang === 'gu' ? 'વૈકલ્પિક' : 'Optional'}</span>
+                  )}
+                </label>
+                <div className="tl-affix-wrap">
+                  <span className="tl-prefix">₹</span>
                   <input
                     id="load-amount"
-                    className="tl-input tl-input-primary"
+                    className="tl-input tl-has-prefix"
                     type="number"
                     step="any"
                     placeholder="0"
@@ -938,54 +1009,70 @@ export default function TruckLoad() {
                     required={entryMode === 'normal' && !paidTogether}
                   />
                 </div>
+              </div>
 
-                {/* Cash Received (₹) */}
+              {/* Cash Received + UPI / Online + Remaining Amount (3 columns) */}
+              <div className="tl-grid-3">
                 <div className="tl-field">
                   <label className="tl-label" htmlFor="load-cash">
                     <span>{t('cashAmount')}</span>
-                    <span className="tl-hint">{lang === 'gu' ? 'વૈકલ્પિક' : 'Optional'}</span>
                   </label>
-                  <input
-                    id="load-cash"
-                    className="tl-input"
-                    type="number"
-                    step="any"
-                    placeholder="0"
-                    inputMode="decimal"
-                    value={cash}
-                    onChange={(e) => handleFinancialChange('cash', e.target.value)}
-                  />
+                  <div className="tl-affix-wrap">
+                    <span className="tl-prefix">₹</span>
+                    <input
+                      id="load-cash"
+                      className="tl-input tl-has-prefix"
+                      type="number"
+                      step="any"
+                      placeholder="0"
+                      inputMode="decimal"
+                      value={cash}
+                      onChange={(e) => handleFinancialChange('cash', e.target.value)}
+                    />
+                  </div>
                 </div>
 
-                {/* UPI / Online (₹) */}
                 <div className="tl-field">
                   <label className="tl-label" htmlFor="load-online">
                     <span>{t('upiAmount')}</span>
-                    <span className="tl-hint">{lang === 'gu' ? 'વૈકલ્પિક' : 'Optional'}</span>
                   </label>
-                  <input
-                    id="load-online"
-                    className="tl-input"
-                    type="number"
-                    step="any"
-                    placeholder="0"
-                    inputMode="decimal"
-                    value={online}
-                    onChange={(e) => handleFinancialChange('online', e.target.value)}
-                  />
+                  <div className="tl-affix-wrap">
+                    <span className="tl-prefix">₹</span>
+                    <input
+                      id="load-online"
+                      className="tl-input tl-has-prefix"
+                      type="number"
+                      step="any"
+                      placeholder="0"
+                      inputMode="decimal"
+                      value={online}
+                      onChange={(e) => handleFinancialChange('online', e.target.value)}
+                    />
+                  </div>
                 </div>
 
-                {/* Remaining Amount (auto) - Read-only highlighted green box */}
                 <div className="tl-field">
                   <div className="tl-label">
-                    <span>{lang === 'gu' ? 'બાકી રકમ (ઓટો)' : 'Remaining Amount (auto)'}</span>
+                    <span>{lang === 'gu' ? 'બાકી રકમ' : 'Remaining Amount'}</span>
                   </div>
-                  <div className={`tl-remaining-box ${remVal > 0 ? 'has-due' : ''}`}>
+                  <div
+                    className={`tl-remaining-box ${
+                      remVal > 0 ? 'has-due' : amtVal > 0 ? 'cleared' : ''
+                    }`}
+                  >
                     <span className="tl-remaining-status">
-                      {remVal > 0 ? (lang === 'gu' ? 'બાકી' : 'Due') : (lang === 'gu' ? 'ચૂકતે' : 'Cleared')}
+                      {amtVal === 0 && !isEntered(remaining)
+                        ? (lang === 'gu' ? 'રકમ નાખો' : 'Enter total')
+                        : remVal > 0
+                        ? (lang === 'gu' ? 'બાકી' : 'Due')
+                        : (lang === 'gu' ? 'ચૂકતે' : 'Nil')}
                     </span>
                     <span className="tl-remaining-val">
-                      {remVal > 0 ? cur(remVal) : 'Nil'}
+                      {amtVal === 0 && !isEntered(remaining)
+                        ? '-'
+                        : remVal > 0
+                        ? cur(remVal)
+                        : 'Nil'}
                     </span>
                   </div>
                 </div>
@@ -1004,20 +1091,19 @@ export default function TruckLoad() {
                       <span style={{ color: 'var(--success-text)' }}>
                         {lang === 'gu' ? 'સંપૂર્ણ ચૂકતે: ' : 'Full Payment: '}
                         {cashVal > 0 && onlineVal > 0
-                          ? `Cash ₹${n(cashVal)} + UPI ₹${n(onlineVal)}${upiAccount ? ` (${upiAccount})` : ''} = ₹${n(amtVal)}`
+                          ? `Cash ₹${n(cashVal)} + UPI ₹${n(onlineVal)}${upiAccount ? ` (${upiAccount})` : ''}`
                           : onlineVal > 0
-                          ? `UPI ₹${n(onlineVal)}${upiAccount ? ` (${upiAccount})` : ''} = ₹${n(amtVal)}`
+                          ? `UPI ₹${n(onlineVal)}${upiAccount ? ` (${upiAccount})` : ''}`
                           : `Cash ₹${n(amtVal)}`}
                       </span>
                     ) : totalPaidVal === 0 ? (
                       <span style={{ color: 'var(--danger-text)' }}>
                         {lang === 'gu'
                           ? `સંપૂર્ણ ઉધાર: ₹${n(remVal)} બાકી`
-                          : `Full Credit / Udhaar: ₹${n(remVal)} Due`}
+                          : `Full Due: ₹${n(remVal)}`}
                       </span>
                     ) : (
                       <span style={{ color: 'var(--accent-text)' }}>
-                        {lang === 'gu' ? 'અંશતઃ ચુકવણી: ' : 'Partial Payment: '}
                         {`Paid ₹${n(totalPaidVal)} | Due ₹${n(remVal)}`}
                       </span>
                     )}
@@ -1029,36 +1115,62 @@ export default function TruckLoad() {
                       className={`tl-mini-btn ${remVal === 0 && onlineVal === 0 && cashVal > 0 ? 'active-success' : ''}`}
                       onClick={handleSetFullPayment}
                     >
-                      {lang === 'gu' ? 'સંપૂર્ણ રોકડ' : 'Full Cash'}
+                      {lang === 'gu' ? 'રોકડ' : 'Full Cash'}
                     </button>
                     <button
                       type="button"
                       className={`tl-mini-btn ${remVal === 0 && cashVal === 0 && onlineVal > 0 ? 'active-primary' : ''}`}
                       onClick={handleSetFullUPI}
                     >
-                      {lang === 'gu' ? 'સંપૂર્ણ UPI' : 'Full UPI'}
+                      {lang === 'gu' ? 'UPI' : 'Full UPI'}
                     </button>
                     <button
                       type="button"
                       className={`tl-mini-btn ${totalPaidVal === 0 && amtVal > 0 ? 'active-danger' : ''}`}
                       onClick={handleSetFullCredit}
                     >
-                      {lang === 'gu' ? 'સંપૂર્ણ બાકી' : 'Full Due'}
+                      {lang === 'gu' ? 'બાકી' : 'Full Due'}
                     </button>
                   </div>
                 </div>
               )}
 
-              {/* Site Entry Pending Billing Banner when amount is not entered */}
+              {/* Site Entry Pending Billing Banner */}
               {entryMode === 'site' && amtVal === 0 && (
                 <div className="tl-alert-warn">
                   {lang === 'gu'
-                    ? 'રકમ ખાલી છે — આ સાઇટ લોડ "Pending Billing" તરીકે સાચવવામાં આવશે અને માસિક સેટલમેન્ટ વખતે બિલ થશે.'
-                    : 'Amount left blank — this site load will be saved as Pending Billing for Monthly Settlement.'}
+                    ? 'રકમ ખાલી છે — આ સાઇટ લોડ "Pending Billing" તરીકે સાચવવામાં આવશે.'
+                    : 'Amount left blank — saved as Pending Billing for Monthly Settlement.'}
                 </div>
               )}
 
-              {/* UPI Account / Bank Note + Quick-fill chips */}
+              {/* UPI Account Quick Select: SM | LS */}
+              <div className="tl-field">
+                <div className="tl-label">
+                  <span>{lang === 'gu' ? 'UPI ખાતું' : 'UPI Account'}</span>
+                  <span className="tl-hint">{lang === 'gu' ? 'વૈકલ્પિક' : 'Optional'}</span>
+                </div>
+                <div className="tl-upi-pair">
+                  <button
+                    type="button"
+                    className={`tl-upi-btn ${upiAccount === 'SM' || upiAccount === 'Shiv minerals account' ? 'active' : ''}`}
+                    onClick={() => setUpiAccount('SM')}
+                  >
+                    <span>SM</span>
+                    <span className="tl-upi-sub">Shiv Minerals</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={`tl-upi-btn ${upiAccount === 'LS' ? 'active' : ''}`}
+                    onClick={() => setUpiAccount('LS')}
+                  >
+                    <span>LS</span>
+                    <span className="tl-upi-sub">Papa A/c</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* UPI Account / Bank Note + Other Chips */}
               <div className="tl-field">
                 <label className="tl-label" htmlFor="load-upi-account">
                   <span>{t('upiAccount')}</span>
@@ -1068,12 +1180,12 @@ export default function TruckLoad() {
                   id="load-upi-account"
                   className="tl-input"
                   type="text"
-                  placeholder={t('upiAccountPlaceholder')}
+                  placeholder={lang === 'gu' ? 'દા.ત. GPay, બેંકનું નામ' : 'e.g. GPay, bank name'}
                   value={upiAccount}
                   onChange={(e) => setUpiAccount(e.target.value)}
                 />
                 <div className="tl-chips">
-                  {['Shiv minerals account', 'Personal A/c', 'Google Pay', 'PhonePe'].map((chip) => (
+                  {['Personal A/c', 'Google Pay', 'PhonePe'].map((chip) => (
                     <button
                       key={chip}
                       type="button"
@@ -1086,38 +1198,9 @@ export default function TruckLoad() {
                 </div>
               </div>
             </div>
-          </section>
+          </div>
 
-          {/* Section 4 - Notes & Remarks */}
-          <section className="tl-section tl-section-last">
-            <div className="tl-section-head">
-              <span className="tl-step-num">4</span>
-              <h2 className="tl-section-title">
-                {lang === 'gu' ? 'નોંધ અને રીમાર્કસ' : 'Notes & Remarks'}
-              </h2>
-            </div>
-
-            <div className="tl-field">
-              <label className="tl-label" htmlFor="load-notes">
-                <span>{lang === 'gu' ? 'નોંધ / રીમાર્કસ' : 'Notes & Remarks'}</span>
-                <span className="tl-hint">{lang === 'gu' ? 'વૈકલ્પિક' : 'Optional'}</span>
-              </label>
-              <input
-                id="load-notes"
-                className="tl-input"
-                type="text"
-                placeholder={
-                  lang === 'gu'
-                    ? 'કોઈ ખાસ નોંધ અથવા રીમાર્કસ'
-                    : 'Enter remarks or notes (e.g. combined payment info)'
-                }
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-              />
-            </div>
-          </section>
-
-          {/* Inline Form Actions (no sticky bar) */}
+          {/* Inline Form Actions */}
           <div className="tl-actions noprint">
             <button
               type="submit"
@@ -1128,8 +1211,6 @@ export default function TruckLoad() {
                 ? t('saving')
                 : editingLoadId
                 ? (lang === 'gu' ? 'એન્ટ્રી અપડેટ કરો' : 'Update Entry')
-                : entryMode === 'site'
-                ? (lang === 'gu' ? 'સાઇટ એન્ટ્રી સાચવો' : 'Save Entry')
                 : (lang === 'gu' ? 'એન્ટ્રી સાચવો' : 'Save Entry')}
             </button>
 
